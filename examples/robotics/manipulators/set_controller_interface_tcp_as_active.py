@@ -4,7 +4,7 @@ Sets the controller interface TCP as the active TCP and reports the resulting po
 Supports Universal Robots (UR).
 
 Usage:
-    python set_controller_interface_tcp_as_active.py [--ip <ROBOT_IP>]
+    python set_controller_interface_tcp_as_active.py --ip <ROBOT_IP>
 """
 
 import argparse
@@ -25,8 +25,7 @@ def main(ip: str) -> None:
 
     try:
         #===================== Connect Robot ==========================================
-        if ip:
-            robot.connect(ip=ip)
+        robot.connect(ip=ip)
 
         # ==================== Run Skill ============================================
         # Get all registered TCPs
@@ -45,7 +44,7 @@ def main(ip: str) -> None:
         logger.info(f"Active TCP after setting controller_interface_tcp: {robot.active_tcp}"
                     f" \nActive TCP transform: {robot.get_active_tcp_transform()}"
                     f" \n TCP pose: {robot.get_cartesian_pose()}")
-    except (ConnectionError, OSError) as e:
+    except RuntimeError as e:
         logger.error(f"Error occurred: {e}")
     finally:
         robot.disconnect()
@@ -54,7 +53,7 @@ def main(ip: str) -> None:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Set the controller-interface TCP as active on a real UR10E.")
-    parser.add_argument("--ip", type=str, default=None,
+    parser.add_argument("--ip", type=str, required=True,
                          help="UR robot IP address for real hardware, e.g. 192.168.1.100")
     args = parser.parse_args()
 

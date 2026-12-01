@@ -51,7 +51,7 @@ def main(ip: str | None,
             gripper.connect(simulation_prim_path=gripper_prim_path)
         elif ip:
             logger.warning("Running on real hardware: attach_tool() registers the tool "
-                           "for co-visualization only. Nothing is physically attached — "
+                           "for co-visualization only. Nothing is physically attached - "
                            "mount the gripper on the flange yourself.")
         elif prim_path:
             logger.warning("Connected to Isaac Sim without --gripper_prim_path: the "
@@ -68,10 +68,10 @@ def main(ip: str | None,
         if ip:
             logger.warning("Running on real hardware: detach_tool() clears the "
                            "co-visualization only. The physically mounted gripper is "
-                           "untouched — remove it from the flange yourself.")
+                           "untouched - remove it from the flange yourself.")
         elif gripper_prim_path:
             logger.warning("Isaac Sim: detach_tool() clears the visualization only. The "
-                           "gripper stays fixed to the arm in the simulation — it offers "
+                           "gripper stays fixed to the arm in the simulation - it offers "
                            "no way to take an assembled tool back off.")
 
         robot.detach_tool()

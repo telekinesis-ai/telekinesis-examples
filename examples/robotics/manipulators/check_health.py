@@ -52,7 +52,7 @@ def main(ip: str | None, save_rrd: str | None) -> None:
         label_positions = [[-0.5, 0.0, 1.1 - 0.1 * i] for i in range(len(labels))]
         rr.log("/health", rr.Points3D(label_positions, labels=labels, radii=0.005))
     except RuntimeError as e:
-        logger.error(f"Error occurred: {e}")
+        logger.error(f"Connection failed: {e}")
     finally:
         robot.shutdown()
 
