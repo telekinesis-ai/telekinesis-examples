@@ -40,6 +40,12 @@ LINE_WIDTH = 3.0
 HOME_JOINTS = [0.0, -90.0, 90.0, -90.0, -90.0, 0.0]
 ROTATED_JOINTS = [-45.0, -90.0, 90.0, -90.0, -90.0, 0.0]
 
+# Length of the axes drawn for each TF frame, in metres.
+FRAME_AXIS_LENGTH = 0.06
+
+# Links drawn as a line through the arm in the 3D view, from the base to the tool.
+CHAIN_FRAMES = ["shoulder_link", "elbow_joint", "wrist_1_link", "wrist_2_link", "wrist_3_link", "tool0"]
+
 # Number of messages received on each topic.
 received = {"state": 0, "tf": 0}
 
@@ -62,20 +68,28 @@ def on_state(msg: dict) -> None:
     """Log one state message: per-joint position and TCP pose, at its own timestamp."""
     received["state"] += 1
     rr.set_time("time", timestamp=msg["timestamp"])
+    # Round away floating-point noise (about 1e-14) so a constant joint plots as a flat line.
     for joint_index, position in enumerate(msg["joint_positions"]):
-        rr.log(f"joint_{joint_index}/position", rr.Scalars(float(position)))
+        rr.log(f"joint_{joint_index}/position", rr.Scalars(round(float(position), 6)))
     for axis_index, label in enumerate(TCP_AXIS_LABELS):
-        rr.log(f"tcp_pose/{label}", rr.Scalars(float(msg["tcp_pose"][axis_index])))
+        rr.log(f"tcp_pose/{label}", rr.Scalars(round(float(msg["tcp_pose"][axis_index]), 6)))
 
 
 def on_tf(msg: dict) -> None:
-    """Log one TF message: every published frame as a Rerun Transform3D."""
+    """Log one TF message: every published frame as a Rerun Transform3D with axes."""
     received["tf"] += 1
     rr.set_time("time", timestamp=time.time())
+    positions = {}
     for frame_name, matrix in msg.items():
         transform = np.asarray(matrix, dtype=float)
-        rr.log(f"tf/{frame_name}",
+        # The matrices are poses in the world frame, so each frame is logged as a flat entity.
+        short_name = frame_name.split("/")[-1]
+        rr.log(f"tf/{short_name}",
                rr.Transform3D(translation=transform[:3, 3], mat3x3=transform[:3, :3]))
+        rr.log(f"tf/{short_name}", rr.TransformAxes3D(FRAME_AXIS_LENGTH))
+        positions[short_name] = transform[:3, 3]
+    chain = [positions[name] for name in CHAIN_FRAMES if name in positions]
+    rr.log("tf_chain", rr.LineStrips3D([chain], colors=[[200, 200, 200]], radii=0.01))
 
 
 def main(ip: str | None, prim_path: str | None, save_rrd: str | None) -> None:
@@ -93,7 +107,6 @@ def main(ip: str | None, prim_path: str | None, save_rrd: str | None) -> None:
     # explicit layout keeps every logged entity visible.
     blueprint = rrb.Blueprint(
         rrb.Horizontal(
-            rrb.Spatial3DView(origin="tf", name="TF frames"),
             rrb.Grid(
                 *(
                     rrb.TimeSeriesView(origin=f"joint_{joint_index}/position",
@@ -102,8 +115,16 @@ def main(ip: str | None, prim_path: str | None, save_rrd: str | None) -> None:
                 ),
                 grid_columns=3,
             ),
-            column_shares=[1, 2],
-        )
+            rrb.Spatial3DView(
+                origin="/",
+                name="TF frames",
+                contents=["/tf/**", "/tf_chain"],
+                eye_controls=rrb.EyeControls3D(position=(0.7, -1.7, 0.9), look_target=(0.0, 0.0, 0.35)),
+            ),
+            column_shares=[1, 1],
+        ),
+        rrb.TimePanel(timeline="time", play_state="following", state="collapsed"),
+        collapse_panels=True,
     )
     rr.send_blueprint(blueprint, make_active=True, make_default=True)
     for joint_index in range(robot.ndof):

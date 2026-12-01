@@ -5,7 +5,10 @@ Supports Universal Robots (UR), Epson, and virtual.
 
 Usage:
     python generate_cartesian_trajectory.py
+    python generate_cartesian_trajectory.py --save-rrd generate_cartesian_trajectory.rrd
 """
+
+import argparse
 
 import numpy as np
 import rerun as rr
@@ -95,7 +98,16 @@ def configure_actual_target(path: str, unit: str) -> None:
     )
 
 
-def main():
+def init_rerun(app_id: str, save_rrd: str | None) -> "rr.RecordingStream":
+    """Start a Rerun recording, live in the viewer or saved to an .rrd file."""
+    rr.init(app_id, spawn=save_rrd is None)
+    recording = rr.get_global_data_recording()
+    if save_rrd:
+        recording.save(save_rrd)
+    return recording
+
+
+def main(save_rrd: str | None = None):
     #===================== Create Trajectory Generator ===========================
     robot = UniversalRobotsUR10E(name='UR10e')
     def ik_resolver(pose, seed): return robot.inverse_kinematics(target_poses=[pose], q_inits=[seed])[0]
@@ -217,7 +229,7 @@ def main():
                 2],
         ))
 
-    rr.init("generate_cartesian_trajectory", spawn=True)
+    init_rerun("telekinesis_synapse_generate_cartesian_trajectory", save_rrd)
     # Force our layout even if the viewer already has a saved blueprint for this recording.
     rr.send_blueprint(blueprint, make_active=True, make_default=True)
 
@@ -283,4 +295,9 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description="Cartesian trajectory Synapse example")
+    parser.add_argument("--save-rrd", type=str, default=None,
+                        help="Save the Rerun recording to this .rrd file instead of opening the viewer")
+    args = parser.parse_args()
+
+    main(save_rrd=args.save_rrd)

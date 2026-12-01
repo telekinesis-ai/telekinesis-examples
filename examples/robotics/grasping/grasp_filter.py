@@ -68,7 +68,7 @@ def main(save_rrd: str | None) -> None:
         np.deg2rad(seed_joints_deg), robot.active_tcp
     )
     grasp_poses = []
-    for offset_y in np.linspace(-0.02, 0.02, 5):
+    for offset_y in np.linspace(-0.10, 0.10, 5):
         base_T_tcp = base_T_center.copy()
         base_T_tcp[:3, 3] += base_T_center[:3, 1] * offset_y
         grasp_poses.append(base_T_tcp)
@@ -122,7 +122,9 @@ def main(save_rrd: str | None) -> None:
     # The visualizer draws into the scene's recording, so start that first.
     scene.visualize_rerun(recording_stream=recording)
     visualizer = grasps.GraspFilterVisualizer()
-    visualizer.visualize_grasps(grasp_poses=grasp_poses, results=results, planning_scene=scene)
+    visualizer.visualize_grasps(
+        grasp_poses=grasp_poses, results=results, planning_scene=scene, arrow_length=0.08
+    )
     visualizer.visualize_pregrasp_poses(
         grasp_poses=grasp_poses,
         results=results,
@@ -130,6 +132,20 @@ def main(save_rrd: str | None) -> None:
         pre_grasp_offset_m=PRE_GRASP_OFFSET_M,
     )
     visualizer.visualize_ik_solutions(results=results, planning_scene=scene, include_collisions=True)
+
+    # Replace the long arrow labels with one short label per candidate so they stay readable.
+    recording.log("/grasp_filter/candidates/arrows", rr.Arrows3D.from_fields(show_labels=False), static=True)
+    recording.log("/grasp_filter/pregrasp_targets/arrows", rr.Arrows3D.from_fields(show_labels=False), static=True)
+    recording.log(
+        "/grasp_filter/candidate_labels",
+        rr.Points3D(
+            [(scene.world_T_robot @ pose)[:3, 3] for pose in grasp_poses],
+            radii=0.003,
+            colors=[[80, 220, 120] if r.is_valid else [255, 90, 170] for r in results],
+            labels=[f"#{r.candidate_index}" if r.is_valid else f"#{r.candidate_index} {r.status.name}" for r in results],
+        ),
+        static=True,
+    )
     recording.flush()
     if save_rrd:
         logger.info(f"Saved Rerun recording: {save_rrd}")

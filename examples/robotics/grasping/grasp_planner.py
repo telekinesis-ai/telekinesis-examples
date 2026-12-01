@@ -67,7 +67,7 @@ def main(save_rrd: str | None) -> None:
         np.deg2rad(seed_joints_deg), robot.active_tcp
     )
     candidates = []
-    for offset_y in np.linspace(-0.02, 0.02, 5):
+    for offset_y in np.linspace(-0.10, 0.10, 5):
         base_T_pick = base_T_center.copy()
         base_T_pick[:3, 3] += base_T_center[:3, 1] * offset_y
         candidates.append({"base_T_pick": base_T_pick})
@@ -187,20 +187,25 @@ def main(save_rrd: str | None) -> None:
 
     poses = [candidate["base_T_pick"] for candidate in candidates]
     visualizer = grasps.GraspFilterVisualizer()
-    visualizer.visualize_grasps(grasp_poses=poses, results=filter_results, planning_scene=scene)
+    visualizer.visualize_grasps(
+        grasp_poses=poses, results=filter_results, planning_scene=scene, arrow_length=0.08
+    )
     visualizer.visualize_pregrasp_poses(
         grasp_poses=poses,
         results=filter_results,
         planning_scene=scene,
         pre_grasp_offset_m=PRE_GRASP_OFFSET_M,
     )
+    # Hide the long arrow labels: each candidate gets one short label below instead.
+    recording.log("/grasp_filter/candidates/arrows", rr.Arrows3D.from_fields(show_labels=False), static=True)
+    recording.log("/grasp_filter/pregrasp_targets/arrows", rr.Arrows3D.from_fields(show_labels=False), static=True)
     recording.log(
         "/grasp_planner/candidates",
         rr.Points3D(
             positions=[pose[:3, 3] for pose in poses],
             colors=[(0, 200, 90) if plan.accepted else (220, 60, 60) for plan in plans],
             labels=[
-                f"candidate {index}: {'accepted' if plan.accepted else 'rejected'}"
+                f"#{index}" if plan.accepted else f"#{index} rejected"
                 for index, plan in enumerate(plans)
             ],
         ),
@@ -232,6 +237,12 @@ def main(save_rrd: str | None) -> None:
                     ),
                 )
     scene.set_attached_object_configuration("gripper", open_configuration)
+
+    # End on the first accepted grasp, so the last frame shows the robot at its target.
+    final_plan = next((plan for plan in plans if plan.accepted), None)
+    if final_plan is not None:
+        recording.set_time("grasp_planning_step", sequence=sequence)
+        scene.visualize_configuration_rerun(final_plan.approach_joint_trajectory_deg[-1], [])
     recording.flush()
     if save_rrd:
         logger.info(f"Saved Rerun recording: {save_rrd}")
