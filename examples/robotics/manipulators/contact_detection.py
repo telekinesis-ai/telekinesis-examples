@@ -42,7 +42,7 @@ def main(ip: str | None) -> None:
             contact = robot.read_contact_detection()
             time.sleep(0.02)
 
-        robot.stop_cartesian_motion(stopping_speed=0.25)
+        robot.stop_cartesian_motion(deceleration=0.25)
         robot.stop_contact_detection()
         logger.success(f"Contact: {contact}")
     except (ConnectionError, OSError) as e:

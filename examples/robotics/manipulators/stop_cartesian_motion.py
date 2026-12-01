@@ -1,7 +1,7 @@
 """
 Commands an asynchronous Cartesian move and interrupts it mid-trajectory with stop_cartesian_motion.
 
-Supports Universal Robots (UR), Dobot, and Isaac Sim.
+Supports Universal Robots (UR), Dobot, virtual, and Isaac Sim.
 
 Usage:
     python stop_cartesian_motion.py [--ip <ROBOT_IP>] [--prim_path <PRIM_PATH>]
@@ -49,8 +49,9 @@ def main(ip: str | None, prim_path: str | None) -> None:
 
         # Let the move run briefly, then interrupt it
         time.sleep(0.3)
-        robot.stop_cartesian_motion(stopping_speed=0.25)
-        logger.info("Stopped Cartesian motion.")
+        robot.stop_cartesian_motion(deceleration=0.5)
+        logger.info(f"Stopped at TCP pose: {robot.get_cartesian_pose()}"
+                    f" \nTarget TCP pose: {target_pose}")
     except (ConnectionError, OSError) as e:
         logger.error(f"Error occurred: {e}")
     finally:
