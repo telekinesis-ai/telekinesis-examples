@@ -1,10 +1,10 @@
 """
 Streams a brief servo_joint move and interrupts it mid-stream with servo_stop.
 
-Supports Universal Robots (UR).
+Supports Universal Robots (UR) and Dobot.
 
 Usage:
-    python servo_stop.py [--ip <ROBOT_IP>]
+    python servo_stop.py --ip <ROBOT_IP>
 """
 
 import argparse
@@ -28,7 +28,7 @@ def main(ip: str) -> None:
     # Only stream for a fraction of ``period``, so the motion is interrupted
     # partway through the cycle (~1/4 cycle here) rather than completing it.
     stream_duration = 1.0  # stream servo targets for this long before stopping
-    deceleration = 10.0    # deg/s² for servo_stop
+    deceleration = 1.0     # m/s² for servo_stop
 
     # ==================== Visualization (Optional) =============================
     # Live: subscribes to the robot's state topic and redraws as it moves.
@@ -36,8 +36,7 @@ def main(ip: str) -> None:
 
     try:
         #===================== Connect Robot ==========================================
-        if ip:
-            robot.connect(ip=ip)
+        robot.connect(ip=ip)
 
         # ==================== Run Skill ============================================
         # Hold all joints at their current values; only j0 will be modulated.
@@ -73,7 +72,7 @@ def main(ip: str) -> None:
 
         # Interrupt the servo stream — controller ramps the joints down.
         robot.servo_stop(deceleration=deceleration)
-        logger.success(f"servo_stop issued (deceleration={deceleration} deg/s²).")
+        logger.success(f"servo_stop issued (deceleration={deceleration} m/s²).")
     except (ConnectionError, OSError) as e:
         logger.error(f"Error occurred: {e}")
     finally:
@@ -83,7 +82,7 @@ def main(ip: str) -> None:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="UR10e servo_stop example")
-    parser.add_argument("--ip", type=str, default=None,
+    parser.add_argument("--ip", type=str, required=True,
                          help="UR robot IP address for real hardware, e.g. 192.168.1.100")
     args = parser.parse_args()
 

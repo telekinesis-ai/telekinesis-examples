@@ -4,7 +4,7 @@ Streams TCP poses at 500 Hz to trace a small circle in the YZ plane around the c
 Supports Universal Robots (UR).
 
 Usage:
-    python servo_cartesian.py [--ip <ROBOT_IP>]
+    python servo_cartesian.py --ip <ROBOT_IP>
 """
 
 import argparse
@@ -33,8 +33,7 @@ def main(ip: str) -> None:
 
     try:
         #===================== Connect Robot ==========================================
-        if ip:
-            robot.connect(ip=ip)
+        robot.connect(ip=ip)
 
         # ==================== Run Skill ============================================
         # Read the current TCP pose as the centre of the circle.
@@ -80,7 +79,7 @@ def main(ip: str) -> None:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="UR10e servo_cartesian example")
-    parser.add_argument("--ip", type=str, default=None,
+    parser.add_argument("--ip", type=str, required=True,
                          help="UR robot IP address for real hardware, e.g. 192.168.1.100")
     args = parser.parse_args()
 

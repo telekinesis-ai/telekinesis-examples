@@ -1,10 +1,10 @@
 """
 Streams joint targets at 125 Hz to oscillate the base joint (j0) sinusoidally with servo_joint.
 
-Supports Universal Robots (UR).
+Supports Universal Robots (UR) and Dobot.
 
 Usage:
-    python servo_joint.py [--ip <ROBOT_IP>]
+    python servo_joint.py --ip <ROBOT_IP>
 """
 
 import argparse
@@ -33,8 +33,7 @@ def main(ip: str) -> None:
 
     try:
         #===================== Connect Robot ==========================================
-        if ip:
-            robot.connect(ip=ip)
+        robot.connect(ip=ip)
 
         # ==================== Run Skill ============================================
         # Hold all joints at their current values; only j0 will be modulated.
@@ -57,9 +56,8 @@ def main(ip: str) -> None:
             target = list(center)
             target[0] = center[0] + amplitude * math.sin(theta)
 
-            # speed/acceleration are not used by UR's servoJ when time > 0,
-            # but pass sane non-zero values to avoid controller-side validation
-            # rejecting the script.
+            # The controller does not use speed/acceleration, but UR range-checks
+            # them, so pass values within the joint speed and acceleration limits.
             robot.servo_joint(
                 q=target,
                 speed=60.0,
@@ -86,7 +84,7 @@ def main(ip: str) -> None:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="UR10e servo_joint example")
-    parser.add_argument("--ip", type=str, default=None,
+    parser.add_argument("--ip", type=str, required=True,
                          help="UR robot IP address for real hardware, e.g. 192.168.1.100")
     args = parser.parse_args()
 
