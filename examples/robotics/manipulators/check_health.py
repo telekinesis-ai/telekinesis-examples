@@ -30,10 +30,9 @@ def main(ip: str | None) -> None:
         health = robot.check_health()
         logger.success(f"Health: state={health.state!r}, cause={health.cause!r}, "
                        f"message={health.message!r}")
-    except (ConnectionError, OSError) as e:
-        logger.error(f"Error occurred: {e}")
+    except RuntimeError as e:
+        logger.error(f"Connection failed: {e}")
     finally:
-        robot.disconnect()
         robot.shutdown()
 
 

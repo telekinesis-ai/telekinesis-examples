@@ -1,7 +1,8 @@
 """
-Logs whether the manipulator state is being driven by live hardware, before and after connecting.
+Logs whether real hardware is connected, before and after connecting.
 
-Supports Universal Robots (UR), Epson, virtual, and Isaac Sim.
+Supports Universal Robots (UR), Epson, virtual, and Isaac Sim. Virtual and
+Isaac Sim always report False, because only real hardware counts as connected.
 
 Usage:
     python is_connected.py [--ip <ROBOT_IP>] [--prim_path <PRIM_PATH>]
@@ -29,13 +30,12 @@ def main(ip: str | None, prim_path: str | None) -> None:
             robot.connect(simulation_prim_path=prim_path)
 
         # ==================== Run Skill ============================================
-        logger.success(f"is_connected while connected: {robot.is_connected()}")
-    except (ConnectionError, OSError) as e:
-        logger.error(f"Error occurred: {e}")
+        logger.success(f"is_connected after connect(): {robot.is_connected()}")
+    except RuntimeError as e:
+        logger.error(f"Connection failed: {e}")
     finally:
-        robot.disconnect()
         robot.shutdown()
-    logger.info(f"is_connected after disconnect(): {robot.is_connected()}")
+    logger.info(f"is_connected after shutdown(): {robot.is_connected()}")
 
 
 if __name__ == "__main__":
