@@ -3,8 +3,10 @@ visualize each in Rerun.
 
 Run:
     python visualize_all_suction_grippers.py
+    python visualize_all_suction_grippers.py --save-rrd visualize_all_suction_grippers.rrd
 """
 
+import argparse
 import inspect
 import time
 
@@ -42,7 +44,16 @@ def _all_gripper_classes() -> list[type]:
     return classes
 
 
-def main():
+def init_rerun(app_id: str, save_rrd: str | None) -> "rr.RecordingStream":
+    """Start a Rerun recording, live in the viewer or saved to an .rrd file."""
+    rr.init(app_id, spawn=save_rrd is None)
+    recording = rr.get_global_data_recording()
+    if save_rrd:
+        recording.save(save_rrd)
+    return recording
+
+
+def main(save_rrd: str | None = None):
     """
     Load every supported suction gripper, across every brand, and visualize
     each in Rerun.
@@ -65,10 +76,16 @@ def main():
             continue
 
     # ================================== Visualize ================================================
-        rr.init(f"telekinesis_synapse_{gripper_cls.__name__}", spawn=True)
-        gripper.visualize_rerun(recording_stream=rr.get_global_data_recording())
+        recording = init_rerun(f"telekinesis_synapse_{gripper_cls.__name__}", save_rrd)
+        gripper.visualize_rerun(recording_stream=recording)
+        recording.flush()
         time.sleep(3.0)
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description="Visualize all suction grippers Synapse example")
+    parser.add_argument("--save-rrd", type=str, default=None,
+                        help="Save the Rerun recording to this .rrd file instead of opening the viewer")
+    args = parser.parse_args()
+
+    main(save_rrd=args.save_rrd)
