@@ -56,8 +56,8 @@ def main(ip: str) -> None:
             target = list(center)
             target[0] = center[0] + amplitude * math.sin(theta)
 
-            # The controller does not use speed/acceleration, but UR range-checks
-            # them, so pass values within the joint speed and acceleration limits.
+            # The controller does not use speed/acceleration, but UR rejects values
+            # outside 0-3.14 rad/s (179.9 deg/s) and 0-40 rad/s² (2291.8 deg/s²).
             robot.servo_joint(
                 q=target,
                 speed=60.0,
