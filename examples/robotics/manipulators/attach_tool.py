@@ -65,7 +65,7 @@ def main(ip: str | None,
                       transform=[0.0, 0.0, 0.18, 0.0, 0.0, 0.0],
                       set_active=True)
         logger.success(f"Gripper attached. Active TCP: {robot.active_tcp}")
-    except (ConnectionError, OSError) as e:
+    except RuntimeError as e:
         logger.error(f"Error occurred: {e}")
     finally:
         if gripper.is_connected:

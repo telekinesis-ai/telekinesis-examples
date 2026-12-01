@@ -1,7 +1,7 @@
 """
 Sets the controller interface TCP as the active TCP and reports the resulting pose.
 
-Supports Universal Robots (UR).
+Supports Universal Robots (UR), Epson, and Dobot.
 
 Usage:
     python set_controller_interface_tcp_as_active.py --ip <ROBOT_IP>

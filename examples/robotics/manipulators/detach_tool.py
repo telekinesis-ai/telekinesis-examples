@@ -76,7 +76,7 @@ def main(ip: str | None,
 
         robot.detach_tool()
         logger.success("Gripper detached from visualization.")
-    except (ConnectionError, OSError) as e:
+    except RuntimeError as e:
         logger.error(f"Error occurred: {e}")
     finally:
         if gripper.is_connected:
