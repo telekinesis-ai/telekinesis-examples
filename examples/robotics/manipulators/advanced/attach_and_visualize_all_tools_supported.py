@@ -6,9 +6,13 @@ Supports Universal Robots (UR), Epson, and virtual.
 
 Usage:
     python attach_and_visualize_all_tools_supported.py
+    python attach_and_visualize_all_tools_supported.py --save-rrd attach_and_visualize_all_tools_supported.rrd
 """
 
+import argparse
 import time
+
+import rerun as rr
 from loguru import logger
 
 from telekinesis.synapse.robots.manipulators import universal_robots
@@ -34,14 +38,26 @@ _GRIPPERS = {
 DELAY_BETWEEN_TOOLS_S = 1.0
 
 
-def main():
+def init_rerun(app_id: str, save_rrd: str | None) -> "rr.RecordingStream":
+    """Start a Rerun recording, live in the viewer or saved to an .rrd file."""
+    rr.init(app_id, spawn=save_rrd is None)
+    recording = rr.get_global_data_recording()
+    if save_rrd:
+        recording.save(save_rrd)
+    return recording
+
+
+def main(save_rrd: str | None) -> None:
     """Attaches each supported parallel gripper to a UR10e and visualizes it."""
+
+    #===================== Start Rerun ==========================================
+    recording = init_rerun("telekinesis_synapse_attach_and_visualize_all_tools_supported", save_rrd)
 
     #===================== Create Robot =========================================
     robot = universal_robots.UniversalRobotsUR10E(name='UR10e')
 
     # ==================== Visualization (Optional) =============================
-    robot.visualize_rerun(live=True)
+    robot.visualize_rerun(recording_stream=recording, live=True)
 
     # ==================== Run Skill ============================================
     # Move the robot to an end-effector-down orientation
@@ -66,4 +82,9 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description="Attach and visualize every supported tool Synapse example")
+    parser.add_argument("--save-rrd", type=str, default=None,
+                         help="Save the Rerun recording to this .rrd file instead of opening the viewer")
+    args = parser.parse_args()
+
+    main(save_rrd=args.save_rrd)

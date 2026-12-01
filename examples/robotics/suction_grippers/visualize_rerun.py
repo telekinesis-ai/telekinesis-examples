@@ -6,14 +6,26 @@ Supports Piab grippers.
 
 Usage:
     python visualize_rerun.py
+    python visualize_rerun.py --save-rrd visualize_rerun.rrd
 """
+
+import argparse
 
 import rerun as rr
 
 from telekinesis.synapse.tools.suction_grippers import piab
 
 
-def main() -> None:
+def init_rerun(app_id: str, save_rrd: str | None) -> "rr.RecordingStream":
+    """Start a Rerun recording, live in the viewer or saved to an .rrd file."""
+    rr.init(app_id, spawn=save_rrd is None)
+    recording = rr.get_global_data_recording()
+    if save_rrd:
+        recording.save(save_rrd)
+    return recording
+
+
+def main(save_rrd: str | None = None) -> None:
     """Visualizes a Piab gripper in Rerun while translating it along +X."""
 
     #===================== Create Gripper ======================================
@@ -22,9 +34,15 @@ def main() -> None:
     # =================== Visualization (Optional) ==============================
     # The first call uploads the static meshes; subsequent calls only update
     # the transforms.
-    rr.init(f"telekinesis_synapse_{type(gripper).__name__}", spawn=True)
-    gripper.visualize_rerun(recording_stream=rr.get_global_data_recording())
+    recording = init_rerun("telekinesis_synapse_visualize_rerun", save_rrd)
+    gripper.visualize_rerun(recording_stream=recording)
+    recording.flush()
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description="Gripper visualization Synapse example")
+    parser.add_argument("--save-rrd", type=str, default=None,
+                        help="Save the Rerun recording to this .rrd file instead of opening the viewer")
+    args = parser.parse_args()
+
+    main(save_rrd=args.save_rrd)

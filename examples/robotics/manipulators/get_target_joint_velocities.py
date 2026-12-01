@@ -5,17 +5,31 @@ Supports Universal Robots (UR), Epson, virtual, and Isaac Sim.
 
 Usage:
     python get_target_joint_velocities.py [--ip <ROBOT_IP>] [--prim_path <PRIM_PATH>]
+    python get_target_joint_velocities.py --save-rrd get_target_joint_velocities.rrd
 """
 
 import argparse
 
+import rerun as rr
 from loguru import logger
 
 from telekinesis.synapse.robots.manipulators import universal_robots
 
 
-def main(ip: str | None, prim_path: str | None) -> None:
+def init_rerun(app_id: str, save_rrd: str | None) -> "rr.RecordingStream":
+    """Start a Rerun recording, live in the viewer or saved to an .rrd file."""
+    rr.init(app_id, spawn=save_rrd is None)
+    recording = rr.get_global_data_recording()
+    if save_rrd:
+        recording.save(save_rrd)
+    return recording
+
+
+def main(ip: str | None, prim_path: str | None, save_rrd: str | None) -> None:
     """Log the controller-commanded target joint velocities [deg/s]."""
+
+    #===================== Start Rerun ==========================================
+    recording = init_rerun("telekinesis_synapse_get_target_joint_velocities", save_rrd)
 
     #===================== Create Robot ==========================================
     robot = universal_robots.UniversalRobotsUR10E(name='UR10e')
@@ -29,7 +43,16 @@ def main(ip: str | None, prim_path: str | None) -> None:
             robot.set_joint_positions(robot.default_joint_configuration)
 
         # ==================== Run Skill ============================================
-        logger.success(f"target_joint_velocities [deg/s]: {robot.get_target_joint_velocities()}")
+        target_joint_velocities = robot.get_target_joint_velocities()
+        logger.success(f"target_joint_velocities [deg/s]: {target_joint_velocities}")
+
+        # ==================== Visualization (Optional) =============================
+        # The robot is drawn once, and the target joint velocities
+        # are listed beside it.
+        robot.visualize_rerun(recording_stream=recording, live=False)
+        labels = [f"{name}: {value:.1f} deg/s" for name, value in zip(robot.joint_names, target_joint_velocities)]
+        label_positions = [[-0.5, 0.0, 1.1 - 0.1 * i] for i in range(len(labels))]
+        rr.log("/target_joint_velocities/values", rr.Points3D(label_positions, labels=labels, radii=0.005))
     except (ConnectionError, OSError) as e:
         logger.error(f"Error occurred: {e}")
     finally:
@@ -43,6 +66,8 @@ if __name__ == "__main__":
                          help="UR robot IP address for real hardware, e.g. 192.168.1.100")
     parser.add_argument("--prim_path", type=str, default=None,
                          help='Isaac Sim articulation prim path, e.g. "/World/ur10e"')
+    parser.add_argument("--save-rrd", type=str, default=None,
+                         help="Save the Rerun recording to this .rrd file instead of opening the viewer")
     args = parser.parse_args()
 
-    main(ip=args.ip, prim_path=args.prim_path)
+    main(ip=args.ip, prim_path=args.prim_path, save_rrd=args.save_rrd)

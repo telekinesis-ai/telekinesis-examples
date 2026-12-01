@@ -5,24 +5,38 @@ Supports Universal Robots (UR), Epson, virtual, and Isaac Sim.
 
 Usage:
     python add_safety_cuboid.py [--ip <ROBOT_IP>] [--prim_path <PRIM_PATH>]
+    python add_safety_cuboid.py --save-rrd add_safety_cuboid.rrd
 """
 
 import argparse
 
+import rerun as rr
 from loguru import logger
 
 from telekinesis.synapse.robots.manipulators import epson
 
 
-def main(ip: str | None, prim_path: str | None) -> None:
+def init_rerun(app_id: str, save_rrd: str | None) -> "rr.RecordingStream":
+    """Start a Rerun recording, live in the viewer or saved to an .rrd file."""
+    rr.init(app_id, spawn=save_rrd is None)
+    recording = rr.get_global_data_recording()
+    if save_rrd:
+        recording.save(save_rrd)
+    return recording
+
+
+def main(ip: str | None, prim_path: str | None, save_rrd: str | None) -> None:
     """Add a safety cuboid around the current TCP and check that moves outside it are rejected."""
+
+    #===================== Start Rerun ==========================================
+    recording = init_rerun("telekinesis_synapse_add_safety_cuboid", save_rrd)
 
     #===================== Create Robot ==========================================
     robot = epson.EpsonCX4A601S(name='EpsonCX4A601S')
 
     # ==================== Visualization (Optional) =============================
     # Live: subscribes to the robot's state topic and redraws as it moves.
-    robot.visualize_rerun(live=True)
+    robot.visualize_rerun(recording_stream=recording, live=True)
 
     try:
         #===================== Connect Robot ==========================================
@@ -54,6 +68,18 @@ def main(ip: str | None, prim_path: str | None) -> None:
             logger.warning(f"Move outside the cuboid was not rejected: {outside_pose}")
         except (ValueError, RuntimeError) as e:
             logger.success(f"Move outside the cuboid rejected: {e}")
+
+        # ==================== Visualization (Optional) =============================
+        # The robot keeps drawing live. The safety cuboid is drawn as a box, the move inside
+        # it in green and the rejected move outside it in red.
+        centre = [(lo + hi) / 2 for lo, hi in zip(min_corner, max_corner)]
+        half_size = [(hi - lo) / 2 for lo, hi in zip(min_corner, max_corner)]
+        rr.log("/safety_cuboid", rr.Boxes3D(centers=[centre], half_sizes=[half_size],
+                                            colors=[[255, 200, 0]]))
+        rr.log("/safety_cuboid/inside_pose", rr.Points3D([inside_pose[:3]], radii=0.01,
+                                                          colors=[[0, 200, 0]], labels=["inside: executed"]))
+        rr.log("/safety_cuboid/outside_pose", rr.Points3D([outside_pose[:3]], radii=0.01,
+                                                           colors=[[220, 0, 0]], labels=["outside: rejected"]))
     except (ConnectionError, OSError) as e:
         logger.error(f"Error occurred: {e}")
     finally:
@@ -67,6 +93,8 @@ if __name__ == "__main__":
                          help="Epson controller IP address for real hardware, e.g. 192.168.0.1")
     parser.add_argument("--prim_path", type=str, default=None,
                          help='Isaac Sim articulation prim path, e.g. "/World/epson_cx4a601s"')
+    parser.add_argument("--save-rrd", type=str, default=None,
+                         help="Save the Rerun recording to this .rrd file instead of opening the viewer")
     args = parser.parse_args()
 
-    main(ip=args.ip, prim_path=args.prim_path)
+    main(ip=args.ip, prim_path=args.prim_path, save_rrd=args.save_rrd)

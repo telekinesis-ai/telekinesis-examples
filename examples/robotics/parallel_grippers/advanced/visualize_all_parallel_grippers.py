@@ -3,11 +3,17 @@ visualize each in Rerun.
 
 Run:
     python visualize_all_parallel_grippers.py
+    python visualize_all_parallel_grippers.py --save-rrd visualize_all_parallel_grippers.rrd
+
+With --save-rrd every gripper is drawn into one recording, laid out on a grid, instead
+of opening one viewer window per gripper.
 """
 
+import argparse
 import inspect
 import time
 
+import numpy as np
 import rerun as rr
 from loguru import logger
 
@@ -23,6 +29,20 @@ _BRAND_MODULES = [
     (onrobot, onrobot.OnRobot),
     (schunk, schunk.SchunkEGU),
 ]
+
+
+# Grid layout used when saving one recording: grippers per row and spacing between them [m].
+_GRID_COLUMNS = 4
+_GRID_SPACING = 0.35
+
+
+def init_rerun(app_id: str, save_rrd: str | None) -> "rr.RecordingStream":
+    """Start a Rerun recording, live in the viewer or saved to an .rrd file."""
+    rr.init(app_id, spawn=save_rrd is None)
+    recording = rr.get_global_data_recording()
+    if save_rrd:
+        recording.save(save_rrd)
+    return recording
 
 
 # ============================ Get All Gripper Classes ===================================
@@ -43,11 +63,16 @@ def _all_gripper_classes() -> list[type]:
     return classes
 
 
-def main():
+def main(save_rrd: str | None) -> None:
     """
     Load every supported parallel gripper, across every brand, and visualize
     each in Rerun.
     """
+
+    #===================== Start Rerun ==========================================
+    # With --save-rrd all grippers go into one recording; otherwise each gets its own viewer.
+    recording = init_rerun("telekinesis_synapse_visualize_all_parallel_grippers", save_rrd) if save_rrd else None
+    shown = 0
 
     # ================================== Create Gripper =============================================
     gripper_classes = _all_gripper_classes()
@@ -71,6 +96,19 @@ def main():
             continue
 
     # ================================== Visualize ================================================
+        if recording is not None:
+            # Place this gripper on the grid, with its name on the floor in front of it.
+            row, column = divmod(shown, _GRID_COLUMNS)
+            x, y = column * _GRID_SPACING, -row * _GRID_SPACING
+            tcp_transform = np.eye(4)
+            tcp_transform[:2, 3] = [x, y]
+            gripper.visualize_rerun(tcp_transform=tcp_transform, recording_stream=recording)
+            rr.log(f"/names/{gripper_cls.__name__}", rr.Points3D(
+                [[x, y - 0.12, 0.0]], radii=0.005, colors=[255, 200, 0],
+                labels=[gripper_cls.__name__], show_labels=True), static=True)
+            shown += 1
+            continue
+
         # Each gripper gets its own spawned viewer window. The first
         # visualize_rerun call uploads the static meshes; there are no further
         # updates here since the gripper is not moving.
@@ -78,6 +116,14 @@ def main():
         gripper.visualize_rerun(recording_stream=rr.get_global_data_recording())
         time.sleep(3.0)
 
+    if recording is not None:
+        recording.flush()
+
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description="Visualize all parallel grippers Synapse example")
+    parser.add_argument("--save-rrd", type=str, default=None,
+                        help="Save the Rerun recording to this .rrd file instead of opening the viewer")
+    args = parser.parse_args()
+
+    main(save_rrd=args.save_rrd)

@@ -133,14 +133,18 @@ def main(save_rrd: str | None) -> None:
     recording.send_blueprint(
         rrb.Blueprint(
             rrb.Horizontal(
-                rrb.Spatial3DView(origin="/", name="Robot and TCP paths"),
                 rrb.Grid(
                     rrb.TimeSeriesView(origin="/joint_trajectory/positions", name="joint positions [deg]"),
                     rrb.TimeSeriesView(origin="/cartesian_trajectory/position", name="TCP position [m]"),
                     rrb.TimeSeriesView(origin="/profile/position", name="trapezoidal profile"),
                     grid_columns=1,
                 ),
-                column_shares=[2, 1],
+                rrb.Spatial3DView(
+                    origin="/",
+                    name="Robot and TCP paths",
+                    eye_controls=rrb.EyeControls3D(position=(1.3, -1.0, 0.9), look_target=(0.4, 0.25, 0.5)),
+                ),
+                column_shares=[2, 3],
             ),
             rrb.TimePanel(timeline="time", play_state="following"),
         )
