@@ -4,7 +4,7 @@ Measures the controller's update rate by polling get_timestamp() and computing 1
 Supports Universal Robots (UR).
 
 Usage:
-    python get_controller_frequency.py [--ip <ROBOT_IP>]
+    python get_controller_frequency.py --ip <ROBOT_IP>
 """
 
 import argparse
@@ -14,7 +14,7 @@ from loguru import logger
 from telekinesis.synapse.robots.manipulators import universal_robots
 
 
-def main(ip: str | None) -> None:
+def main(ip: str) -> None:
     """Log the measured controller update frequency [Hz]."""
 
     #===================== Create Robot ==========================================
@@ -22,8 +22,7 @@ def main(ip: str | None) -> None:
 
     try:
         #===================== Connect Robot ==========================================
-        if ip:
-            robot.connect(ip=ip)
+        robot.connect(ip=ip)
 
         # ==================== Run Skill ============================================
         frequency = robot.get_controller_frequency(window_s=0.2)
@@ -37,7 +36,7 @@ def main(ip: str | None) -> None:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Read controller frequency Synapse example")
-    parser.add_argument("--ip", type=str, default=None,
+    parser.add_argument("--ip", type=str, required=True,
                          help="UR robot IP address for real hardware, e.g. 192.168.1.100")
     args = parser.parse_args()
 

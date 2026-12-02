@@ -39,7 +39,7 @@ def main(ip: str | None, prim_path: str | None) -> None:
             f"Configuration past the upper limits within limits: "
             f"{robot.in_joint_limits(q=out_of_range, verbose=True)}"
         )
-    except (ConnectionError, OSError, RuntimeError, TypeError, ValueError) as e:
+    except (ConnectionError, OSError) as e:
         logger.error(f"Error occurred: {e}")
     finally:
         robot.disconnect()

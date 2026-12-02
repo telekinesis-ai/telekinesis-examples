@@ -4,7 +4,7 @@ Enters freedrive (hand-guiding) mode for 10 seconds, then exits.
 Supports Universal Robots (UR).
 
 Usage:
-    python start_and_stop_freedrive_mode.py [--ip <ROBOT_IP>]
+    python start_and_stop_freedrive_mode.py --ip <ROBOT_IP>
 """
 
 import argparse
@@ -26,8 +26,7 @@ def main(ip: str) -> None:
 
     try:
         #===================== Connect Robot ==========================================
-        if ip:
-            robot.connect(ip=ip)
+        robot.connect(ip=ip)
 
         # ==================== Run Skill ============================================
         # Enter freedrive with all axes free
@@ -50,7 +49,7 @@ def main(ip: str) -> None:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Start freedrive (hand-guiding) mode, then stop it")
-    parser.add_argument("--ip", type=str, default=None,
+    parser.add_argument("--ip", type=str, required=True,
                          help="UR robot IP address for real hardware, e.g. 192.168.1.100")
     args = parser.parse_args()
 

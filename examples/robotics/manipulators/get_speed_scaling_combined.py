@@ -4,7 +4,7 @@ Logs the actual effective speed scaling applied during motion.
 Supports Universal Robots (UR).
 
 Usage:
-    python get_speed_scaling_combined.py [--ip <ROBOT_IP>]
+    python get_speed_scaling_combined.py --ip <ROBOT_IP>
 """
 
 import argparse
@@ -14,7 +14,7 @@ from loguru import logger
 from telekinesis.synapse.robots.manipulators import universal_robots
 
 
-def main(ip: str | None) -> None:
+def main(ip: str) -> None:
     """Log the combined runtime speed scaling [0.0, 1.0]."""
 
     #===================== Create Robot ==========================================
@@ -22,8 +22,7 @@ def main(ip: str | None) -> None:
 
     try:
         #===================== Connect Robot ==========================================
-        if ip:
-            robot.connect(ip=ip)
+        robot.connect(ip=ip)
 
         # ==================== Run Skill ============================================
         combined = robot.get_speed_scaling_combined()
@@ -37,7 +36,7 @@ def main(ip: str | None) -> None:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Read combined speed scaling Synapse example")
-    parser.add_argument("--ip", type=str, default=None,
+    parser.add_argument("--ip", type=str, required=True,
                          help="UR robot IP address for real hardware, e.g. 192.168.1.100")
     args = parser.parse_args()
 

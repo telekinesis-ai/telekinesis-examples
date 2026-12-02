@@ -4,7 +4,7 @@ Jogs the TCP toward -Z and polls is_tool_in_contact each tick, stopping the inst
 Supports Universal Robots (UR).
 
 Usage:
-    python is_tool_in_contact.py [--ip <ROBOT_IP>]
+    python is_tool_in_contact.py --ip <ROBOT_IP>
 """
 
 import argparse
@@ -30,8 +30,7 @@ def main(ip: str) -> None:
 
     try:
         #===================== Connect Robot ==========================================
-        if ip:
-            robot.connect(ip=ip)
+        robot.connect(ip=ip)
 
         # ==================== Run Skill ============================================
         # Start the jog. is_tool_in_contact only returns True while moving.
@@ -66,7 +65,7 @@ def main(ip: str) -> None:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Tool contact polling Synapse example")
-    parser.add_argument("--ip", type=str, default=None,
+    parser.add_argument("--ip", type=str, required=True,
                          help="UR robot IP address for real hardware, e.g. 192.168.1.100")
     args = parser.parse_args()
 

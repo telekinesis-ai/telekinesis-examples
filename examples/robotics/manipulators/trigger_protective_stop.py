@@ -4,7 +4,7 @@ Triggers a protective stop on the controller, immediately halting all motion.
 Supports Universal Robots (UR).
 
 Usage:
-    python trigger_protective_stop.py [--ip <ROBOT_IP>]
+    python trigger_protective_stop.py --ip <ROBOT_IP>
 """
 
 import argparse
@@ -22,8 +22,7 @@ def main(ip: str) -> None:
 
     try:
         #===================== Connect Robot ==========================================
-        if ip:
-            robot.connect(ip=ip)
+        robot.connect(ip=ip)
 
         # ==================== Run Skill ============================================
         robot.trigger_protective_stop()
@@ -37,7 +36,7 @@ def main(ip: str) -> None:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Trigger a protective stop on the robot controller")
-    parser.add_argument("--ip", type=str, default=None,
+    parser.add_argument("--ip", type=str, required=True,
                          help="UR robot IP address for real hardware, e.g. 192.168.1.100")
     args = parser.parse_args()
 
