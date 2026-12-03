@@ -110,7 +110,7 @@ def main():
         # here it is read from the scene.
         tree.add(source_name="robot_base", target_name="scan_tcp", transform=robot.get_cartesian_pose(), rot_type="deg")
         tree.add(source_name="scan_tcp", target_name="flange", transform=[0.0, 0.0, -0.23, 0, 0, 0], rot_type="deg")
-        tree.add(source_name="flange", target_name="camera", transform=[0.0, -0.0699, 0.0489, 20, 0, 180], rot_type="deg")
+        tree.add(source_name="flange", target_name="camera", transform=[-0.0093, -0.0844, 0.0425, -19.73, -0.90, -1.66], rot_type="deg")
 
         # The camera intrinsics (focal length and image center), needed by FoundationPose.
         intrinsic_matrix, distortion = camera.get_parameter("intrinsics")
