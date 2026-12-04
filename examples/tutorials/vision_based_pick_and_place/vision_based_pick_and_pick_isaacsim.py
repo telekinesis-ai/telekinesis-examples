@@ -110,7 +110,7 @@ def main():
         # here it is read from the scene.
         tree.add(source_name="robot_base", target_name="scan_tcp", transform=robot.get_cartesian_pose(), rot_type="deg")
         tree.add(source_name="scan_tcp", target_name="flange", transform=[0.0, 0.0, -0.23, 0, 0, 0], rot_type="deg")
-        tree.add(source_name="flange", target_name="camera", transform=[0.0, -0.0699, 0.0489, 20, 0, 180], rot_type="deg")
+        tree.add(source_name="flange", target_name="camera", transform=[-0.0093, -0.0844, 0.0425, -19.73, -0.90, -1.66], rot_type="deg")
 
         # The camera intrinsics (focal length and image center), needed by FoundationPose.
         intrinsic_matrix, distortion = camera.get_parameter("intrinsics")
@@ -181,12 +181,13 @@ def main():
             base_T_part = tree.lookup_transform(source_name="robot_base", target_name=f"part_{i}")
             base_T_grasp = base_T_part @ tfutils.pose_to_transformation_matrix([0, 0, 0.008, 180, 0, 0], rot_type="deg")
 
-            # Of the grasp and its twin, pick the one whose X axis points along +X of the robot
-            # base. The choice is the same every time, so the wrist never turns more than 90 degrees.
+            # Of the grasp and its twin, pick the one whose X axis is closest to the X axis of the
+            # TCP at the scan pose. The wrist then turns at most 90 degrees from the scan pose.
+            scan_x_axis = tree.lookup_transform(source_name="robot_base", target_name="scan_tcp")[:3, 0]
             best_grasp = grasp_symmetry.rank_by_desired_orientation(
                 grasp_symmetry.equivalent_orientations(base_T_grasp),
                 pick_point_axis=0,
-                target_direction=(1, 0, 0),
+                target_direction=scan_x_axis,
             )[0]
             tree.add(source_name=f"part_{i}", target_name=f"pick_{i}", transform=np.linalg.inv(base_T_part) @ best_grasp)
 
