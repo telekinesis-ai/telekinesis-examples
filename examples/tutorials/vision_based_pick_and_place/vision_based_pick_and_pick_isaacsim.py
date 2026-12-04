@@ -2,25 +2,26 @@
 Vision-based pick and place in Isaac Sim.
 
 A UR10e robot with an OnRobot RG2 gripper and a wrist camera finds three workpieces on a
-Vention table and places them in a row:
+Vention table and places them in a row. For each workpiece, the robot looks again before it picks:
 
-1. The wrist camera takes one picture of the workpieces.
-2. SAM3 finds each workpiece in the picture.
-3. FoundationPose estimates where each workpiece lies.
-4. The robot picks each workpiece and places it at its place pose.
+1. The wrist camera takes a picture of the workpieces.
+2. SAM3 finds the workpieces in the picture, and the leftmost one not yet placed is picked next.
+3. FoundationPose estimates where that workpiece lies.
+4. The robot picks it and places it at its place pose.
 
 Rerun shows the robot cell in 3D and the live wrist camera.
 
 Poses are [x, y, z, rx, ry, rz] in meters and degrees. Joint angles are in degrees.
 
 Before you run: start Isaac Sim with the Telekinesis extension, open
-vision_pick_and_place_scene.usda and press Play.
+vision_based_pick_and_place_scene.usda and press Play.
 
 Run:
     python vision_based_pick_and_pick_isaacsim.py
 """
 
 import threading
+import time
 
 import numpy as np
 import rerun as rr
@@ -90,13 +91,13 @@ def main():
     # =========================== Connect the Robot ==============================
     # Use the robot's prim path from the Isaac Sim Stage tree.
     robot = universal_robots.UniversalRobotsUR10E(name="ur10e")
-    robot.connect(simulation_prim_path="/World/vention_table/robot_mount/ur10e")
+    robot.connect(simulation_prim_path="/World/telekinesis_office_vention_table_1/vention_table/UR_mounting_plate/robot_mount/UR10e_assembly/UR10e")
     robot.set_joint_positions(joint_positions=[-180, -90, 90, -90, -90, 0])  # home, above the table
 
     # =========================== Attach the Gripper =============================
     # The gripper sits 17.5 mm out from the robot flange.
     gripper = onrobot.OnRobotRG2()
-    gripper.connect(simulation_prim_path="/World/vention_table/robot_mount/rg2")
+    gripper.connect(simulation_prim_path="/World/telekinesis_office_vention_table_1/vention_table/UR_mounting_plate/robot_mount/UR10e_assembly/RG2")
     robot.attach_tool(tool=gripper, transform=[0.0, 0.0, 0.0175, 0, 0, 0])
 
     # =========================== Add the TCP ====================================
@@ -114,7 +115,7 @@ def main():
     # =========================== Connect the Camera =============================
     # A RealSense D405 mounted on the robot wrist.
     camera = realsense.RealSenseD405(name="camera")
-    camera.connect(simulation_prim_path="/World/wrist_camera/d405")
+    camera.connect(simulation_prim_path="/World/telekinesis_office_vention_table_1/vention_table/UR_mounting_plate/robot_mount/UR10e_assembly/wrist_camera/D405")
 
     # Show the camera image live in Rerun while the robot works.
     camera_lock = threading.Lock()
@@ -124,76 +125,92 @@ def main():
     )
     live_stream.start()
 
+    # The 3D model of the workpiece, used by FoundationPose and shown in Rerun.
+    part = datatypes.Mesh3D.from_url(url="https://assets.telekinesis.ai/usd/props/vention_parts/MO-GR-011-0090.usd")
+
+    # A parallel gripper grips the same way when turned 180 degrees, so every grasp has a twin.
+    grasp_symmetry = grasps.SymmetricGrasp(symmetry_axis=(0, 0, 1), fold=2)
+
+    # Mask colors on the live camera image: the workpiece picked next, and the others.
+    rr.log(
+        "/wrist_camera/image/masks",
+        rr.AnnotationContext([(0, "background", (0, 0, 0, 0)), (1, "next part", (0, 200, 0)), (2, "other parts", (0, 120, 255))]),
+        static=True,
+        recording=recording,
+    )
+
     try:
-        # =========================== Take a Picture =============================
-        # Move the camera 0.4 m above the workpieces, with the tool pointing down, and take a
-        # color image and a depth image.
-        robot.set_cartesian_pose([0.58, 0.0, 0.194, 180, 0, -90])
-        with camera_lock:
-            rgb_image = camera.capture_image().to_numpy()
-            depth_image = camera.capture_depth().to_numpy()
+        # Look again before every pick: the robot finds each workpiece where it lies now, even if
+        # an earlier pick nudged it. One workpiece per round, one place pose each.
+        for i in range(1, 4):
+            # =========================== Take a Picture =========================
+            # Move the camera 0.4 m above the workpieces, with the tool pointing down, and take a
+            # color image and a depth image.
+            robot.set_cartesian_pose([0.78, -0.15, 0.194, 180, 0, -90])
+            with camera_lock:
+                rgb_image = camera.capture_image().to_numpy()
+                depth_image = camera.capture_depth().to_numpy()
 
-        # Where the camera was when it took the picture: TCP -> flange -> camera.
-        # The flange -> camera pose is the hand-eye calibration: on a real robot you measure it,
-        # here it is read from the scene. The TCP -> flange step is the TCP offset, reversed.
-        tree.add(source_name="robot_base", target_name="scan_tcp", transform=robot.get_cartesian_pose(), rot_type="deg")
-        tree.add(source_name="scan_tcp", target_name="flange", transform=[0.0, 0.0, -0.23, 0, 0, 0], rot_type="deg")
-        tree.add(source_name="flange", target_name="camera", transform=[-0.0093, -0.0844, 0.0425, -19.73, -0.90, -1.66], rot_type="deg")
+            if i == 1:
+                # Where the camera is when it takes a picture: TCP -> flange -> camera. The scan
+                # pose is the same every round, so add these frames once.
+                # The flange -> camera pose is the hand-eye calibration: on a real robot you
+                # measure it, here it is read from the scene. TCP -> flange is the TCP offset, reversed.
+                tree.add(source_name="robot_base", target_name="scan_tcp", transform=robot.get_cartesian_pose(), rot_type="deg")
+                tree.add(source_name="scan_tcp", target_name="flange", transform=[0.0, 0.0, -0.23, 0, 0, 0], rot_type="deg")
+                tree.add(source_name="flange", target_name="camera", transform=[-0.0093, -0.0844, 0.0425, -19.73, -0.90, -1.66], rot_type="deg")
 
-        # The camera intrinsics (focal length and image center), needed by FoundationPose.
-        intrinsic_matrix, distortion = camera.get_parameter("intrinsics")
-        camera_calibration = datatypes.CameraCalibration(
-            width=rgb_image.shape[1],
-            height=rgb_image.shape[0],
-            distortion_model="plumb_bob",
-            distortion_parameters=[float(d) for d in distortion],
-            intrinsic_matrix=intrinsic_matrix.flatten().tolist(),
-        )
+                # The camera intrinsics (focal length and image center), needed by FoundationPose.
+                intrinsic_matrix, distortion = camera.get_parameter("intrinsics")
+                camera_calibration = datatypes.CameraCalibration(
+                    width=rgb_image.shape[1],
+                    height=rgb_image.shape[0],
+                    distortion_model="plumb_bob",
+                    distortion_parameters=[float(d) for d in distortion],
+                    intrinsic_matrix=intrinsic_matrix.flatten().tolist(),
+                )
+            base_T_camera = tree.lookup_transform(source_name="robot_base", target_name="camera")
 
-        # =========================== Detect the Workpieces ======================
-        # The 3D model of the workpiece, used by FoundationPose and shown in Rerun.
-        part = datatypes.Mesh3D.from_url(url="https://assets.telekinesis.ai/usd/props/vention_parts/MO-GR-011-0090.usd")
-
-        # SAM3 finds every object that matches the text prompt and returns one mask per object.
-        segmentation = cornea.segment_image_using_sam3(
-            image=rgb_image, objects=["black bracket"], threshold=0.5, mask_threshold=0.5
-        )
-        masks = [mask for mask in segmentation.as_masks()["segmentations"] if mask is not None]
-        if not masks:
-            raise RuntimeError("SAM3 found no workpieces in the camera image.")
-        # Sort the masks left to right, so the workpieces are always picked in the same order.
-        masks = sorted(masks, key=lambda mask: np.where(mask)[1].mean())[:3]
-
-        # Draw the masks over the live camera image: one color per workpiece.
-        rr.log(
-            "/wrist_camera/image/masks",
-            rr.AnnotationContext([(0, "background", (0, 0, 0, 0))] + [(i, f"part_{i}") for i in range(1, len(masks) + 1)]),
-            static=True,
-            recording=recording,
-        )
-        rr.log(
-            "/wrist_camera/image/masks",
-            rr.SegmentationImage(sum((i * (mask > 0)).astype(np.uint8) for i, mask in enumerate(masks, start=1))),
-            recording=recording,
-        )
-
-        # =========================== Get the Workpiece Poses ====================
-        # FoundationPose gives the pose of each workpiece in the camera frame. The TF tree turns
-        # it into the robot base frame.
-        base_T_camera = tree.lookup_transform(source_name="robot_base", target_name="camera")
-
-        # A parallel gripper grips the same way when turned 180 degrees, so every grasp has a twin.
-        grasp_symmetry = grasps.SymmetricGrasp(symmetry_axis=(0, 0, 1), fold=2)
-
-        for i, mask in enumerate(masks, start=1):
-            pose, _ = vitreous.estimate_pose_using_foundation_pose(
-                rgb_image=rgb_image,
-                depth_image=depth_image,
-                mesh=part,
-                camera_calibration=camera_calibration,
-                mask=mask,
+            # =========================== Detect the Workpieces ==================
+            # SAM3 finds every object that matches the text prompt and returns one mask per object.
+            segmentation = cornea.segment_image_using_sam3(
+                image=rgb_image, objects=["black bracket"], threshold=0.5, mask_threshold=0.5
             )
-            base_T_part = base_T_camera @ pose.to_numpy()
+            masks = [mask for mask in segmentation.as_masks()["segmentations"] if mask is not None]
+            # Sort the masks left to right, so the workpieces are always picked in the same order.
+            masks = sorted(masks, key=lambda mask: np.where(mask)[1].mean())
+
+            # =========================== Estimate the Workpiece Pose =================
+            # FoundationPose gives the pose of a workpiece in the camera frame. The TF tree turns
+            # it into the robot base frame. Workpieces already placed are in the picture too:
+            # skip any found within 6 cm of a place pose, and take the first one left.
+            next_mask, base_T_part = None, None
+            for mask in masks:
+                pose, _ = vitreous.estimate_pose_using_foundation_pose(
+                    rgb_image=rgb_image,
+                    depth_image=depth_image,
+                    mesh=part,
+                    camera_calibration=camera_calibration,
+                    mask=mask,
+                )
+                candidate = base_T_camera @ pose.to_numpy()
+                distance_to_place = min(
+                    np.linalg.norm(candidate[:2, 3] - tree.lookup_transform(source_name="robot_base", target_name=f"place_{k}")[:2, 3])
+                    for k in range(1, 4)
+                )
+                if distance_to_place > 0.06:
+                    next_mask, base_T_part = mask, candidate
+                    break
+            if next_mask is None:
+                print(f"No workpieces left on the table after {i - 1} picks.")
+                break
+
+            # Draw the masks over the live camera image: the next workpiece green, the others blue.
+            labels = np.zeros(next_mask.shape, dtype=np.uint8)
+            for mask in masks:
+                labels[mask > 0] = 2
+            labels[next_mask > 0] = 1
+            rr.log("/wrist_camera/image/masks", rr.SegmentationImage(labels), recording=recording)
 
             # The workpieces lie flat, so keep only the position and the rotation about Z (yaw).
             yaw = np.degrees(np.arctan2(base_T_part[1, 0], base_T_part[0, 0]))
@@ -213,17 +230,19 @@ def main():
             )[0]
             tree.add(source_name=f"part_{i}", target_name=f"pick_{i}", transform=np.linalg.inv(base_T_part) @ best_grasp)
 
-        # Show all frames and the workpieces in Rerun.
-        tree.visualize_rerun(axis_len=0.05, recording_stream=recording)
-        for i in range(1, len(masks) + 1):
+            # Show the frames and the workpiece in Rerun.
+            tree.visualize_rerun(axis_len=0.05, recording_stream=recording)
             datatypes.visualize(part, entity_path=f"part_{i}/mesh", recording=recording)
 
-        # The robot is about to move, so the masks no longer match the live image: remove them.
-        rr.log("/wrist_camera/image/masks", rr.Clear(recursive=False), recording=recording)
+            # Keep the masks on screen for a moment: the robot is still at the scan pose, so they
+            # match the live image.
+            time.sleep(2.0)
 
-        # =========================== Pick and Place =============================
-        # Read each pick and place pose from the TF tree, in the robot base frame.
-        for i in range(1, len(masks) + 1):
+            # The robot is about to move, so the masks no longer match the live image: remove them.
+            rr.log("/wrist_camera/image/masks", rr.Clear(recursive=False), recording=recording)
+
+            # =========================== Pick and Place =========================
+            # Read the pick and place poses from the TF tree, in the robot base frame.
             pick = tree.lookup_transform(source_name="robot_base", target_name=f"pick_{i}", rot_type="deg")
             place = tree.lookup_transform(source_name="robot_base", target_name=f"place_{i}", rot_type="deg")
 
@@ -234,12 +253,13 @@ def main():
             # Place: move 0.1 m above the place pose, go down, open the gripper, lift.
             robot.place(place_pose=place, approach_offset_z=0.1)
 
-            # Only for Rerun: move the workpiece to where it was placed.
-            world_T_part = (
-                tree.lookup_transform(source_name="world", target_name=f"place_{i}")
+            # Move the workpiece in the TF tree to where it was placed, so Rerun shows it there.
+            base_T_placed_part = (
+                tree.lookup_transform(source_name="robot_base", target_name=f"place_{i}")
                 @ tree.lookup_transform(source_name=f"pick_{i}", target_name=f"part_{i}")
             )
-            rr.log(f"part_{i}", rr.Transform3D(translation=world_T_part[:3, 3], mat3x3=world_T_part[:3, :3]), recording=recording)
+            tree.update(source_name=f"part_{i}", transform=base_T_placed_part, rot_type="mat")
+            tree.visualize_rerun(axis_len=0.05, recording_stream=recording)
 
         robot.set_joint_positions(joint_positions=[-180, -90, 90, -90, -90, 0])  # home
     finally:
