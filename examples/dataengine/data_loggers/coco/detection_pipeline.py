@@ -7,7 +7,7 @@ Demonstrates how to:
 2. Log the detections into two COCO datasets.
 3. Merge the two datasets.
 4. Export the merged dataset to YOLO and RF-DETR.
-5. Visualize the merged dataset.
+5. Print the class statistics of the merged dataset.
 
 All outputs are written under ``--output-path``.
 
@@ -25,8 +25,7 @@ import numpy as np
 from loguru import logger
 
 from telekinesis import datatypes, retina
-from telekinesis.dataengine import data_loggers
-from telekinesis.dataengine.datasets import coco
+from telekinesis.dataengine import data_loggers, datasets
 
 
 IMAGE_URLS = [
@@ -106,7 +105,7 @@ def log_dataset(
     output_path: Path,
     categories: list[dict],
     samples: list[tuple[np.ndarray, list[dict]]],
-) -> coco.COCODataset:
+) -> datasets.COCODataset:
     """Log detection samples into a COCO dataset."""
     with data_loggers.COCODatasetLogger(
         output_path,
@@ -151,7 +150,7 @@ def detection_pipeline_example(
 
     # =============== Step 3: Merge ===============
     print("\nStep 3/5: Merge the COCO datasets")
-    merged = coco.merge_datasets([first, second], merged_path, overwrite=True)
+    merged = datasets.COCODataset.merge([first, second], merged_path, overwrite=True)
     print(f"  Classes: {merged.category_names}")
     print(f"  Splits:  {merged.split_counts}")
 
@@ -160,14 +159,14 @@ def detection_pipeline_example(
     merged.to_yolo(yolo_path, overwrite=True)
     merged.to_rfdetr(rfdetr_path, overwrite=True)
 
-    # =============== Step 5: Visualize ===============
-    print("\nStep 5/5: Visualize the merged dataset")
-    merged.visualize()
+    # =============== Step 5: Inspect ===============
+    print("\nStep 5/5: Print the class statistics of the merged dataset")
+    merged.print_stats()
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(
-        description="Run the detect -> log -> merge -> export -> visualize pipeline example."
+        description="Run the detect -> log -> merge -> export -> inspect pipeline example."
     )
     parser.add_argument(
         "--output-path",
