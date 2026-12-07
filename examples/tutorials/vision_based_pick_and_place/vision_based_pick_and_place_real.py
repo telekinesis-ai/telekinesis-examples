@@ -22,7 +22,6 @@ Run:
     python vision_based_pick_and_place_real.py
 """
 
-import threading
 import time
 
 import numpy as np
@@ -35,24 +34,6 @@ from telekinesis.synapse import grasps
 from telekinesis.synapse.robots.manipulators import universal_robots
 from telekinesis.synapse.tools.parallel_grippers import onrobot
 from telekinesis.tf import tftree, tfutils
-
-
-def stream_camera_to_rerun(camera, recording, stop, camera_lock, rate_hz=5.0):
-    """Show the camera image live in Rerun until `stop` is set. Runs in a background thread.
-
-    Args:
-        camera: The connected camera.
-        recording: The Rerun recording to show the images in.
-        stop: An event that ends the stream when set.
-        camera_lock: A lock held while capturing, so two captures never run at the same time.
-        rate_hz: Images per second.
-    """
-    while not stop.is_set():
-        with camera_lock:
-            image = camera.capture_image()
-        if image is not None:
-            rr.log("/wrist_camera/image", rr.Image(image.to_numpy()), recording=recording)
-        stop.wait(1.0 / rate_hz)
 
 
 def main():
@@ -128,13 +109,10 @@ def main():
     camera = realsense.RealSenseD405(name="camera")
     camera.connect(serial_number="123456789012")
 
-    # Show the camera image live in Rerun while the robot works.
-    camera_lock = threading.Lock()
-    stop_stream = threading.Event()
-    live_stream = threading.Thread(
-        target=stream_camera_to_rerun, args=(camera, recording, stop_stream, camera_lock), daemon=True
-    )
-    live_stream.start()
+    # Stream the camera image and show it live in Rerun while the robot works. The stream runs in
+    # the background; the single captures below are still safe while it runs.
+    camera.start_image_stream(max_rate_hz=5.0)
+    camera.visualize_rerun("image", recording_stream=recording, entity_path="/wrist_camera")
 
     # The 3D model of the workpiece, used by FoundationPose and shown in Rerun.
     part = datatypes.Mesh3D.from_url(url="https://assets.telekinesis.ai/usd/props/vention_parts/MO-GR-011-0090.usd")
@@ -158,9 +136,8 @@ def main():
             # Move the camera 0.4 m above the workpieces, with the tool pointing down, and take a
             # color image and a depth image.
             robot.set_cartesian_pose([0.58, 0.0, 0.194, 180, 0, -90])
-            with camera_lock:
-                rgb_image = camera.capture_image().to_numpy()
-                depth_image = camera.capture_depth().to_numpy()
+            rgb_image = camera.capture_image().to_numpy()
+            depth_image = camera.capture_depth().to_numpy()
 
             if i == 1:
                 # Where the camera is when it takes a picture: TCP -> flange -> camera. The scan
@@ -275,14 +252,14 @@ def main():
 
         robot.set_joint_positions(joint_positions=[-180, -90, 90, -90, -90, 0])  # home
     finally:
-        # Always stop the live view, disconnect and shut down, even if a step above fails.
-        stop_stream.set()
-        live_stream.join(timeout=5.0)
+        # Always disconnect and shut down, even if a step above fails. Disconnecting the camera
+        # also stops its stream and the live view.
         camera.disconnect()
         gripper.disconnect()
         robot.disconnect()
         robot.shutdown()
         gripper.shutdown()
+        camera.shutdown()
 
 
 if __name__ == "__main__":

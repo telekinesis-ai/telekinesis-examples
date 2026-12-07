@@ -1,5 +1,5 @@
 """
-Demonstrates planning back-and-forth raster lines over a surface with the Noether plane-slicer.
+Demonstrates planning a back-and-forth raster path over the outer skin of a car door with the Noether plane-slicer.
 """
 
 import numpy as np
@@ -9,45 +9,35 @@ import rerun as rr
 from telekinesis import vitreous, datatypes
 
 
-def _plate_with_hole() -> datatypes.Mesh3D:
-    """A flat 0.3 m x 0.2 m plate facing +Z, with a 0.06 m square hole."""
-    step = 0.02
-    columns, rows = 15, 10
-    xs, ys = np.meshgrid(
-        np.arange(columns + 1) * step, np.arange(rows + 1) * step
-    )
-    vertices = np.c_[xs.ravel(), ys.ravel(), np.zeros(xs.size)]
-    triangles = []
-    for row in range(rows):
-        for column in range(columns):
-            if 6 <= column < 9 and 4 <= row < 7:
-                continue  # leave a hole in the middle
-            a = row * (columns + 1) + column
-            b = a + columns + 1
-            triangles += [[a, a + 1, b + 1], [a, b + 1, b]]
-    return datatypes.Mesh3D(
-        vertex_positions=vertices,
-        triangle_indices=np.asarray(triangles, dtype=np.int32),
-    )
-
-
 def generate_raster_path_using_noether_example():
     """
-    Plans a raster path over a plate with a hole.
+    Plans a sanding or painting path over the outer skin of a car door.
 
-    Slices the plate with parallel planes and places a waypoint every few
-    centimetres along each slice. Lines that cross the hole are split into
-    separate segments, so a tool can lift off between them.
+    The door is a closed CAD part, so `approach_direction` tells the Skill
+    which side the tool works on: here the tool moves along -X toward the
+    outer skin, and the inner panel and everything hidden behind the skin
+    are left out. Lines are 5 cm apart (about a sanding pad's width), run
+    horizontally across the door, and alternate direction. Each line stops
+    2 cm inside the part's edges, and pieces shorter than 5 cm are dropped.
     """
     # ===================== Load Data ==========================================
-    mesh = _plate_with_hole()
+    # Rear car door from NVIDIA SimReady Assets (CC BY 4.0), converted from USD
+    # to PLY in metres. See THIRD_PARTY_DATA.md.
+    mesh = datatypes.Mesh3D.from_url(
+        url="https://assets.telekinesis.ai/examples/v1/meshes/door_rear_d01.ply",
+        use_cache=True,
+    )
 
     # ===================== Run Skill ==========================================
     surface_frames, segment_ids = vitreous.generate_raster_path_using_noether(
         mesh=mesh,
-        line_spacing=0.04,
+        line_spacing=0.05,
         point_spacing=0.02,
-        raster_direction=[1.0, 0.0, 0.0],
+        approach_direction=[-1.0, 0.0, 0.0],
+        raster_direction=[0.0, 1.0, 0.0],
+        max_normal_angle_deg=60.0,
+        edge_trim=0.02,
+        min_segment_length=0.05,
     )
 
     # ===================== Log ================================================
@@ -58,13 +48,13 @@ def generate_raster_path_using_noether_example():
     logger.success(f"Results: {surface_frames}, {segment_ids}")
     logger.info(
         f"{len(frames)} waypoints on {len(np.unique(ids[:, 0]))} raster "
-        f"lines, split into {len(segments)} segments by the hole"
+        f"lines, in {len(segments)} segments"
     )
     logger.info(f"First waypoint frame (+Z is the surface normal):\n{np.round(frames[0], 4)}")
 
     # ===================== Visualization  (Optional) ===========================
     rr.init("generate_raster_path_using_noether_example", spawn=True)
-    datatypes.visualize(mesh, entity_path="/1-surface")
+    datatypes.visualize(mesh, entity_path="/1-door")
     strips = [frames[(ids == key).all(axis=1), :3, 3] for key in segments]
     rr.log(
         "/2-raster_segments",
@@ -75,7 +65,7 @@ def generate_raster_path_using_noether_example():
         "/3-surface_normals",
         rr.Arrows3D(
             origins=frames[:, :3, 3],
-            vectors=frames[:, :3, 2] * 0.02,
+            vectors=frames[:, :3, 2] * 0.03,
         ),
         static=True,
     )
