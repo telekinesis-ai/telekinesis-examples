@@ -7,7 +7,7 @@ tcp_T_camera is the pose of the camera in the flange frame. The views are saved 
 data/eye_in_hand and the result to calibrations/hand_eye.json.
 
 Run:
-    python calibrate_eye_in_hand.py
+    python calibrate_eye_in_hand_real.py
 """
 
 import numpy as np
