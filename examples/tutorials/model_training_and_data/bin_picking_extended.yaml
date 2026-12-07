@@ -1,0 +1,392 @@
+# Bin picking with key and fill lights, a wooden floor, camera roll and sensor
+# simulation on top of the default configuration.
+
+dataset:
+  name: my_part_extended         # Replace with your dataset name
+  num_images: 5
+  shard:
+    size: 100
+  writer:
+    image_format: JPEG
+    jpg_quality: 98
+    max_size_gb: 50
+    dataset_format: coco
+    split_ratios: [0.7, 0.2, 0.1]
+    split_seed: 42
+    stratify: true
+
+camera:
+  image_width: 848               # Replace with your camera's image width
+  image_height: 480              # Replace with your camera's image height
+  clip_start: 0.03
+  clip_end: 100.0
+  intrinsics: [435.46856689453125, 434.5237731933594, 420.7252502441406, 244.55136108398438]  # Replace with your camera's [fx, fy, cx, cy]
+
+models:
+  - model_name: MO-GR-011-0090   # Replace with your part's label
+    model_path: https://assets.telekinesis.ai/usd/props/vention_parts/MO-GR-011-0090.usd  # Replace with your part's model file
+    groups: [part]
+    category_name: MO-GR-011-0090  # Replace with your part's label
+    category_id: 1
+    active_in_simulation: true
+    collision_shape: CONVEX_HULL
+    shading: AUTO_SMOOTH
+    material_preprocessing: preserve
+
+  - model_name: plastic_bin_3
+    model_path: models/environment/bins/plastic_bin_3.glb
+    groups: [container]
+    category_name: distractor
+    collision_shape: MESH
+    location: [0.25503, 0.44173, 0.0]  # Replace with your bin's position
+
+  - model_name: table
+    model_path: https://assets.telekinesis.ai/usd/props/tables/vention_table.usd
+    groups: [environment]
+    category_name: distractor
+    collision_shape: MESH
+    material_preprocessing: preserve
+    location: [0.49, 0.221, -0.462]    # Replace with your table's position
+
+  # A wooden floor under the table.
+  - model_name: floor
+    model_path: models/environment/tables/table.glb
+    groups: [environment]
+    category_name: distractor
+    collision_shape: BOX
+    material_preprocessing: preserve
+    scale: [3.0, 3.0, 1.0]
+    location: [0.0, 0.22, -0.909]
+
+  - model_name: gearwheel_1
+    model_path: models/parts/mechanical_parts/gearwheels/gearwheel_1.glb
+    groups: [distractor]
+    category_name: distractor
+    active_in_simulation: true
+    collision_shape: CONVEX_HULL
+    shading: AUTO_SMOOTH
+
+  - model_name: gearwheel_2
+    model_path: models/parts/mechanical_parts/gearwheels/gearwheel_2.glb
+    groups: [distractor]
+    category_name: distractor
+    active_in_simulation: true
+    collision_shape: CONVEX_HULL
+    shading: AUTO_SMOOTH
+
+  - model_name: gearwheel_3
+    model_path: models/parts/mechanical_parts/gearwheels/gearwheel_3.glb
+    groups: [distractor]
+    category_name: distractor
+    active_in_simulation: true
+    collision_shape: CONVEX_HULL
+    shading: AUTO_SMOOTH
+
+  - model_name: pipe_1
+    model_path: models/parts/mechanical_parts/pipes/pipe_1.glb
+    groups: [distractor]
+    category_name: distractor
+    active_in_simulation: true
+    collision_shape: CONVEX_HULL
+    shading: AUTO_SMOOTH
+
+  - model_name: pipe_fixture_1
+    model_path: models/parts/mechanical_parts/pipes/pipe_fixture_1.glb
+    groups: [distractor]
+    category_name: distractor
+    active_in_simulation: true
+    collision_shape: CONVEX_HULL
+    shading: AUTO_SMOOTH
+
+  - model_name: pipe_fixture_2
+    model_path: models/parts/mechanical_parts/pipes/pipe_fixture_2.glb
+    groups: [distractor]
+    category_name: distractor
+    active_in_simulation: true
+    collision_shape: CONVEX_HULL
+    shading: AUTO_SMOOTH
+
+  - model_name: black_cable_gland
+    model_path: models/parts/production_parts/black_cable_gland.glb
+    groups: [distractor]
+    category_name: distractor
+    active_in_simulation: true
+    collision_shape: CONVEX_HULL
+    shading: AUTO_SMOOTH
+    material_preprocessing: preserve
+
+  - model_name: multi_pin_circular_connector
+    model_path: models/parts/production_parts/multi_pin_circular_connector.glb
+    groups: [distractor]
+    category_name: distractor
+    active_in_simulation: true
+    collision_shape: CONVEX_HULL
+    shading: AUTO_SMOOTH
+    material_preprocessing: preserve
+
+lights:
+  - light_name: ceiling
+    light_type: AREA
+  - light_name: key
+    light_type: AREA
+  - light_name: fill
+    light_type: AREA
+
+physics:
+  active: true
+  min_simulation_time_range: [0.5, 0.8]
+  max_simulation_time_range: [1.5, 2.5]
+  check_model_interval: 0.5
+  model_stopped_location_threshold: 0.01
+  model_stopped_rotation_threshold: 1.0
+  substeps_per_frame: 8
+  solver_iters: 10
+  verbose: false
+  use_volume_com: false
+
+pose_sampling:
+  strategy: random
+  min_height: 0.03
+  max_height: 0.12
+  face_sample_range: [0.2, 0.8]
+
+randomizers:
+  instance:
+    part:
+      counts:
+        MO-GR-011-0090: [1, 15]  # Replace with your part's label; parts per image
+      min_num_total_models: 1
+      max_num_total_models: 15
+    container:
+      counts:
+        plastic_bin_3: [1, 1]
+      min_num_total_models: 1
+      max_num_total_models: 1
+    environment:
+      counts:
+        table: [1, 1]
+        floor: [1, 1]
+      min_num_total_models: 2
+      max_num_total_models: 2
+    distractor:
+      counts:
+        gearwheel_1: [0, 2]
+        gearwheel_2: [0, 2]
+        gearwheel_3: [0, 2]
+        pipe_1: [0, 2]
+        pipe_fixture_1: [0, 2]
+        pipe_fixture_2: [0, 2]
+        black_cable_gland: [0, 2]
+        multi_pin_circular_connector: [0, 2]
+      min_num_total_models: 3
+      max_num_total_models: 8
+
+  camera_pose:
+    sampler: volume_sampler
+    number_of_views: 1
+    params:
+      point_of_interst: [0.33503, 0.42783, -0.04]  # Replace with the center of your bin
+      volume_center: [0.33503, 0.42783, -0.04]     # Replace with the center of your bin
+      volume_size: [0.06, 0.06, 0.15]
+      distance_range: [0.35, 0.65]                 # Replace with your camera's working distance
+      inplane_rot_min: 60.0
+      inplane_rot_max: 120.0
+      up_hint: [0.0, 1.0, 0.0]
+
+  material:
+    part:
+      target_models: [MO-GR-011-0090]  # Replace with your part's label
+      seed: 101
+      material_slots:
+        0:                       # Replace with your part's slots: the engraved logo
+          - preset: metal
+            color_sampling: segment
+            parameters:
+              base_color:
+                - [0.6, 0.6, 0.61, 1.0]
+                - [0.85, 0.85, 0.86, 1.0]
+              roughness: [0.15, 0.35]
+        1:                       # The black anodized body
+          - preset: metal
+            color_sampling: segment
+            surface_imperfections:
+              enabled: true
+              directory: surface_imperfections
+              roughness_strength: [0.15, 0.35]
+              bump_strength: [0.02, 0.08]
+              bump_distance: 0.00005
+              scale: [1.0, 3.0]
+            wear:
+              edge_wear: [0.1, 0.3]
+              edge_color: [0.55, 0.55, 0.57]
+              edge_width: 0.001
+            parameters:
+              base_color:
+                - [0.003, 0.003, 0.004, 1.0]
+                - [0.012, 0.012, 0.014, 1.0]
+              roughness: [0.25, 0.5]
+
+    bin:
+      target_models: [plastic_bin_3]
+      seed: 111
+      mode: model
+      materials:
+        - preset: plastic
+          color_sampling: segment
+          surface_imperfections:
+            enabled: true
+            directory: surface_imperfections
+            roughness_strength: [0.25, 0.45]
+            bump_strength: [0.05, 0.1]
+            bump_distance: 0.00005
+            scale: [2.0, 5.0]
+          wear:
+            dust: [0.25, 0.5]
+            dust_color:
+              - [0.18, 0.19, 0.2]
+              - [0.28, 0.28, 0.3]
+            dust_roughness: 0.85
+            dust_cavity: 0.8
+            dust_up: 0.0
+            ao_distance: 0.015
+            grime_scale: [0.01, 0.025]
+            edge_wear: [0.35, 0.6]
+            edge_color:
+              - [0.25, 0.3, 0.38]
+              - [0.4, 0.45, 0.52]
+            edge_roughness: 0.5
+            edge_width: 0.004
+            scratches: [0.2, 0.4]
+            scratch_scale: 0.003
+          parameters:
+            base_color:
+              - [0.02, 0.04, 0.08, 1.0]
+              - [0.08, 0.1, 0.15, 1.0]
+            roughness: [0.35, 0.6]
+            specular_ior_level: 0.5
+
+    table:
+      target_models: [table]
+      seed: 113
+      mode: model
+      materials:
+        - preset: metal
+          color_sampling: segment
+          surface_imperfections:
+            enabled: true
+            directory: surface_imperfections
+            roughness_strength: [0.15, 0.35]
+            bump_strength: [0.02, 0.08]
+            bump_distance: 0.00005
+            scale: [1.0, 3.0]
+          parameters:
+            base_color:
+              - [0.003, 0.003, 0.004, 1.0]
+              - [0.012, 0.012, 0.014, 1.0]
+            roughness: [0.2, 0.4]
+
+    distractors:
+      target_models: [gearwheel_1, gearwheel_2, gearwheel_3, pipe_1, pipe_fixture_1, pipe_fixture_2]
+      seed: 112
+      groups: [metal]
+
+    floor:
+      target_models: [floor]
+      seed: 107
+      material_slots:
+        0:
+          - texture: wood
+            uv_scale: 6.0
+            displacement: false
+            tint:
+              - [0.6255, 0.7786, 1.1964]
+              - [0.7343, 0.914, 1.4044]
+            uv_rotation: [-6, 6]
+            uv_offset: true
+
+  background:
+    groups: [indoor/industrial, indoor/misc, indoor/studio]
+
+  light:
+    ceiling:
+      properties:
+        power: { min: 10.0, max: 40.0 }
+        color: { min: [0.95, 0.9, 0.8], max: [1.0, 0.97, 1.0] }
+        shape: [RECTANGLE]
+        size: { min: 1.0, max: 1.5 }
+        size_y: { min: 0.05, max: 0.1 }
+    key:
+      properties:
+        power: { min: 15.0, max: 50.0 }
+        color: { min: [1.0, 0.82, 0.62], max: [1.0, 0.95, 0.85] }
+        shape: [RECTANGLE]
+        size: { min: 0.3, max: 0.5 }
+        size_y: { min: 0.03, max: 0.06 }
+    fill:
+      properties:
+        power: { min: 5.0, max: 15.0 }
+        color: { min: [1.0, 0.82, 0.62], max: [1.0, 0.95, 0.85] }
+        shape: [RECTANGLE]
+        size: { min: 0.3, max: 0.5 }
+        size_y: { min: 0.03, max: 0.06 }
+
+  # The lights are placed around every model whose name starts with plastic_bin_.
+  light_pose:
+    ceiling:
+      sampler: shell_sampler
+      params:
+        center: [plastic_bin_]
+        radius_min: 1.5
+        radius_max: 2.5
+        elevation_min: 55.0
+        elevation_max: 89.0
+    key:
+      sampler: shell_sampler
+      min_distance: 0.05
+      max_tries: 100
+      params:
+        center: [plastic_bin_]
+        radius_min: 0.8
+        radius_max: 2.32
+        elevation_min: 32.5
+        elevation_max: 89.0
+        azimuth_min: 20.0
+        azimuth_max: 140.0
+    fill:
+      sampler: shell_sampler
+      min_distance: 0.05
+      max_tries: 100
+      params:
+        center: [plastic_bin_]
+        radius_min: 0.8
+        radius_max: 2.61
+        elevation_min: 15.0
+        elevation_max: 80.0
+
+renderer:
+  device: CUDA
+  samples: 128
+  noise_threshold: 0.01
+  view_transform: Filmic
+  look: "Medium High Contrast"
+  exposure: [-0.8, 0.4]
+  background_strength: [0.4, 1.6]
+  background_rotation: [-180, 180]
+  denoiser: OPENIMAGEDENOISE
+  color_output: display
+
+sensor:
+  saturation: [0.9, 1.15]
+  contrast: [0.85, 1.05]
+  gamma: [0.95, 1.05]
+  shot_noise: [0.05, 0.1]
+  read_noise: [1.5, 2.2]
+  chroma_noise: [0.2, 0.35]
+  sharpen_amount: [0.3, 0.6]
+  sharpen_sigma: [0.5, 0.9]
+  blur_sigma: [0.2, 0.5]
+  vignetting: [0.02, 0.04]
+  white_balance: [0.98, 1.02]
+  jpeg_quality: [80, 92]
+  noise_blur: [0.8, 1.2]
+  noise_blur_mix: [0.25, 0.45]
