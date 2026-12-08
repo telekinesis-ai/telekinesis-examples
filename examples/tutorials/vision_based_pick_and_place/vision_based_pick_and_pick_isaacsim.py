@@ -1,8 +1,9 @@
 """
 Vision-based pick and place in Isaac Sim.
 
-A UR10e robot with an OnRobot RG2 gripper and a wrist camera detects three workpieces on a
-Vention table and places them in a row. Before each pick, the camera captures new images:
+A Universal Robots UR10e with an OnRobot RG2 gripper and a wrist-mounted Intel RealSense D405
+detects three workpieces on a Vention table and places them in a row. Before each pick, the
+camera captures new images:
 
 1. The wrist camera captures a color image and a depth image of the workpieces.
 2. SAM3 segments the workpieces in the color image, and the leftmost one is picked next.
@@ -51,7 +52,6 @@ def main():
     # The TF tree stores every pose. Its root, "world", is the table:
     #   world -> robot_base -> place_i            where to put each workpiece
     #                       -> part_i -> pick_i   added when the workpieces are detected
-    #                       -> scan_tcp -> flange -> camera
     tree = tftree.TransformTree(root_name="world")
 
     # The robot base on the table. The robot is turned 180 degrees to face the table.
@@ -66,13 +66,10 @@ def main():
     # with the tool pointing down.
     scan_pose = [0.75, -0.25, 0.194, 180, 0, -90]
 
-    # Where the camera is at the scan pose: TCP -> flange -> camera.
-    # The flange -> camera pose is the hand-eye calibration: on a real robot you measure it, here
-    # it is read from the scene. TCP -> flange is the TCP offset, reversed.
-    tree.add(source_name="robot_base", target_name="scan_tcp", transform=scan_pose, rot_type="deg")
-    tree.add(source_name="scan_tcp", target_name="flange", transform=[0.0, 0.0, -0.23, 0, 0, 0], rot_type="deg")
-    tree.add(source_name="flange", target_name="camera", transform=[-0.0093, -0.0844, 0.0425, -19.73, -0.90, -1.66], rot_type="deg")
-    base_T_camera = tree.lookup_transform(source_name="robot_base", target_name="camera")
+    # The hand-eye calibration: the camera pose relative to the robot's default TCP (the flange),
+    # calibrated with the default TCP active. On a real robot you measure it, here it is read from
+    # the scene.
+    default_tcp_T_camera = tfutils.pose_to_transformation_matrix([-0.0093, -0.0844, 0.0425, -19.73, -0.90, -1.66], rot_type="deg")
 
     # =========================== Show Table in Rerun ============================
     # Only for Rerun: in Isaac Sim the table is already part of the scene.
@@ -104,14 +101,13 @@ def main():
     )
 
     # =========================== Connect Camera =================================
-    # A RealSense D405 mounted on the robot wrist. Ask for 1280x720 color images before connecting,
-    # so the image size is known before the first capture.
+    # An Intel RealSense D405 mounted on the robot wrist. Ask for 1280x720 color images before
+    # connecting, so the image size is known before the first capture.
     camera = realsense.RealSenseD405(name="camera")
     camera.set_parameter("stream_profile", realsense.StreamProfile.from_strings("color", 1280, 720, "rgb8", 0))
     camera.connect(simulation_prim_path="/World/telekinesis_office_vention_table_1/vention_table/UR_mounting_plate/robot_mount/UR10e_assembly/wrist_camera/D405")
 
-    # The camera calibration, needed by FoundationPose: the image size, and the intrinsics (focal
-    # length and image center) for that size, both read from the camera. The simulated camera has
+    # The camera calibration, needed by FoundationPose. The simulated camera has
     # no lens distortion.
     color_profile = next(p for p in camera.get_parameter("stream_profile") if p.stream_type.name == "color")
     intrinsic_matrix, _ = camera.get_parameter("intrinsics")
@@ -147,13 +143,16 @@ def main():
             rgb_image = camera.capture_image()
             depth_image = camera.capture_depth()
 
+            # Where the camera is: the robot's current default TCP pose, then the hand-eye calibration.
+            base_T_camera = robot.get_link_transforms()[robot.default_tcp] @ default_tcp_T_camera
+
             # =========================== Detect Workpieces ==================
             # SAM3 segments every object that matches the text prompt and returns one mask per object.
             segmentation = cornea.segment_image_using_sam3(
-                image=rgb_image, 
-                objects=["black bracket"], 
-                threshold=0.5, 
-                mask_threshold=0.5
+                image=rgb_image,
+                objects=["black bracket"],
+                threshold=0.5,
+                mask_threshold=0.5,
             )
             masks = [mask for mask in segmentation.as_masks()["segmentations"] if mask is not None]
             if not masks:
@@ -163,7 +162,7 @@ def main():
             next_mask = min(masks, key=lambda mask: np.where(mask)[1].mean())
 
             # =========================== Estimate Workpiece Pose =================
-            # FoundationPose gives the pose of the workpiece in the camera frame. 
+            # FoundationPose gives the pose of the workpiece in the camera frame.
             pose, _ = vitreous.estimate_pose_using_foundation_pose(
                 rgb_image=rgb_image,
                 depth_image=depth_image,
