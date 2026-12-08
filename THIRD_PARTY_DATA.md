@@ -11,7 +11,7 @@ Some example inputs loaded by the scripts in this repository (from `https://asse
 | [FabriD: Fabric Defect Detection Dataset](#fabrid) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | 2 |
 | [MATWI: A Multimodal Automatic Tool Wear Inspection dataset](#matwi) | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | 1 |
 | [T-LESS: An RGB-D Dataset for 6D Pose Estimation of Texture-less Objects](#t-less) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | 4 |
-| [NVIDIA SimReady Assets](#nvidia-simready-assets) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | 1 |
+| [NVIDIA SimReady Assets](#nvidia-simready-assets) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | 2 |
 
 ## XYZ-IBD
 
@@ -162,11 +162,12 @@ Some example inputs loaded by the scripts in this repository (from `https://asse
 
 ## NVIDIA SimReady Assets
 
-- **Dataset:** [NVIDIA SimReady Assets](https://huggingface.co/datasets/nvidia/simready-assets), asset `bodyPart_door_rear_d01` (revision `653d91e182011f357cf1644013cc94ddf194d349`)
+- **Dataset:** [NVIDIA SimReady Assets](https://huggingface.co/datasets/nvidia/simready-assets), assets `bodyPart_door_rear_d01` and `hardware_bracket_largeCorner_a01` (revision `653d91e182011f357cf1644013cc94ddf194d349`)
 - **Authors:** NVIDIA Corporation
 - **Licence:** [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
-- **Changes made by Telekinesis:** Geometry of `sm_bodyPart_door_rear_d01_01.usd` converted from USD to a single triangle mesh in PLY (metres, mesh-to-world transforms applied, polygons triangulated, winding kept outward); materials, textures and physics data removed.
+- **Changes made by Telekinesis:** Geometry of each asset converted from USD to a single triangle mesh in PLY (metres, mesh-to-world transforms applied, polygons triangulated, winding kept outward); materials, textures and physics data removed.
 
 | File | Used by |
 |---|---|
-| `meshes/door_rear_d01.ply` | `generate_raster_path_using_noether`, `generate_boundary_path_using_noether` |
+| `meshes/door_rear_d01.ply` | `generate_raster_path_using_noether` |
+| `meshes/hardware_bracket_largeCorner_a01.ply` | `generate_boundary_path_using_noether` |

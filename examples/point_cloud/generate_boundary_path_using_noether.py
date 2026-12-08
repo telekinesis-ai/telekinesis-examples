@@ -11,15 +11,10 @@ from telekinesis import vitreous, datatypes
 
 def generate_boundary_path_using_noether_example():
     """
-    Plans a closed edge path around the inside of a steel angle bracket.
+    Plans a closed edge path around the inside of an L-shaped steel bracket.
 
-    The bracket is an L: an upright leg and a flat leg joined by a bend.
-    `approach_direction` points diagonally into the inside of the L, so the
-    faces within 60 degrees of the tool (both inner faces, each at 45
-    degrees) are kept. The Skill then traces the edge loop of that surface,
-    across the bend, as used for fillet welding or deburring. Waypoints are
-    2 mm apart, and loops shorter than 5 cm, around the bolt holes, are
-    dropped.
+    The tool approaches diagonally into the L, so both inner faces are kept.
+    Short loops around the bolt holes are dropped.
     """
     # ===================== Load Data ==========================================
     # Steel angle bracket from NVIDIA SimReady Assets (CC BY 4.0), converted
