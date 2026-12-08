@@ -10,7 +10,7 @@ Isaac Sim must be running with the Telekinesis Isaac Sim extension and the scene
 tutorial, eye_to_hand_calibration_scene.usda, open.
 
 Run:
-    python eye_to_hand_calibration_in_isaac_sim.py
+    python calibrate_eye_to_hand_isaacsim.py
 """
 
 import numpy as np

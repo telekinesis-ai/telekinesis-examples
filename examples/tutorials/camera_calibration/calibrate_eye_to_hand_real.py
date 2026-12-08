@@ -6,7 +6,7 @@ All poses are [x, y, z, rx, ry, rz] in meters and Euler XYZ degrees. The TCP is 
 views are saved to data/eye_to_hand and the result to calibrations/eye_to_hand.json.
 
 Run:
-    python calibrate_eye_to_hand.py
+    python calibrate_eye_to_hand_real.py
 """
 
 import numpy as np
