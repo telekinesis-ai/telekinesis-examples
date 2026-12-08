@@ -8,14 +8,26 @@ examples run on the kinematic model and take no arguments at all, and the two
 pump examples have no Isaac Sim equivalent and declare no ``--prim_path``, so
 passing them one would make argparse exit before the example runs.
 
+Passing nothing runs every Piab example offline, on a mock gripper in memory, as
+the manipulator examples do; connection_and_disconnection then fails
+informatively, because there is nothing to connect. The examples for the
+simulation-only isaacsim.SuctionGripper (SIMULATION_ONLY_EXAMPLES) need
+--prim_path, so they are skipped without it.
+
 Examples run in a hardware-safe order: the model-only examples first, then the
 gripper is configured, and the vacuum skills are exercised last. Any example
 not listed in RUN_ORDER is appended alphabetically.
+
+By default, the name of the next example is printed and execution pauses
+until Enter is pressed, so you can watch each one individually and keep the
+real gripper supervised. Pass ``--non-interactive`` to run straight through
+instead.
 
 Note: the visualization examples spawn a Rerun viewer window and block until
 it is closed.
 
 Usage:
+    python run_all_examples.py [--non-interactive]
     python run_all_examples.py --ip <ROBOT_IP>
     python run_all_examples.py --protocol MODBUS_RTU --serial-port COM3
     python run_all_examples.py --prim_path <PRIM_PATH>
@@ -41,6 +53,8 @@ RUN_ORDER = [
     "get_geometry",
     "visualize_rerun",
     "connection_and_disconnection",
+    "is_connected",
+    "shutdown",
     "set_max_pump_speed",
     "set_vacuum_level",
     "get_vacuum_level",
@@ -49,6 +63,16 @@ RUN_ORDER = [
     "grasp",
     "release",
 ]
+
+# Examples of the simulation-only isaacsim.SuctionGripper. They require
+# --prim_path, so they are skipped when it is not given.
+SIMULATION_ONLY_EXAMPLES = {
+    "get_attachment_points",
+    "get_gripped_objects",
+    "get_properties",
+    "set_attachment_point_properties",
+    "set_properties",
+}
 
 
 def parse_args():
@@ -65,10 +89,15 @@ def parse_args():
                         choices=["URCAP", "MODBUS_RTU"],
                         default="URCAP")
     parser.add_argument("--ip", default=None, help="IP for Robot Controller")
-    parser.add_argument("--serial-port", dest="serial_port", default="COM3",
-                        help="Serial port for MODBUS_RTU")
+    parser.add_argument("--serial-port", dest="serial_port", default=None,
+                        help="Serial port for MODBUS_RTU, e.g. COM3")
     parser.add_argument("--prim_path", type=str, default=None,
                         help='Isaac Sim gripper prim path, e.g. "/World/piab_picobot"')
+    parser.add_argument(
+        "--non-interactive",
+        action="store_true",
+        help="Run straight through without pausing for Enter before each example",
+    )
     return parser.parse_args()
 
 
@@ -137,14 +166,21 @@ def main():
     if examples_dir is None:
         examples_dir = pathlib.Path(__file__).parent
 
-    connection_args = [("--protocol", args.protocol),
-                       ("--serial-port", args.serial_port)]
+    connection_args = [("--protocol", args.protocol)]
+    if args.serial_port is not None:
+        connection_args.append(("--serial-port", args.serial_port))
     if args.ip is not None:
         connection_args.append(("--ip", args.ip))
     if args.prim_path is not None:
         connection_args.append(("--prim_path", args.prim_path))
 
     example_files = collect_examples(examples_dir)
+    if args.prim_path is None:
+        skipped = [f.stem for f in example_files if f.stem in SIMULATION_ONLY_EXAMPLES]
+        example_files = [f for f in example_files if f.stem not in SIMULATION_ONLY_EXAMPLES]
+        if skipped:
+            logger.info(f"Skipping the Isaac Sim-only examples, which need --prim_path: "
+                        f"{', '.join(skipped)}")
 
     if not example_files:
         logger.error(f"No example scripts found in: {examples_dir}")
@@ -159,6 +195,11 @@ def main():
         example_name = example_file.stem
 
         logger.info("=" * 80)
+        logger.info(f"[{idx}/{len(example_files)}] Next example: {example_name}")
+
+        if not args.non_interactive:
+            input("Press Enter to run it (Ctrl+C to abort)... ")
+
         logger.info(f"[{idx}/{len(example_files)}] Running example: {example_name}")
 
         ok = run_example_in_subprocess(example_file, connection_args)

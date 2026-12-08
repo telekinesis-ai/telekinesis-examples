@@ -4,12 +4,14 @@ Demonstrates connecting and disconnecting a parallel gripper.
 Supports OnRobot and Robotiq grippers, and Isaac Sim.
 
 Usage:
-    python connection_and_disconnection.py --ip <GRIPPER_IP>
-    python connection_and_disconnection.py --prim_path <PRIM_PATH>
+    python connection_and_disconnection.py (--ip <GRIPPER_IP> | --prim_path <PRIM_PATH>)
 
 Note:
-    Experimental gripper support for Isaac Sim:  Robotiq 2F85 (USD-based simulation only); Schunk EGP and
-    PZN+ are.
+    There is nothing to connect offline, so this example needs --ip or --prim_path.
+
+    Experimental gripper support for Isaac Sim: OnRobot RG2, RG6; Robotiq 2F140, HandE,
+    2F85 (USD-based simulation only); Schunk EGU50, PZV64. Schunk EGP and PZN+ are not
+    currently working.
 """
 
 import argparse
@@ -27,15 +29,19 @@ def main(ip: str | None,
     gripper = onrobot.OnRobotRG6()
 
     try:
-        #===================== Connect Gripper =================================
-        if prim_path:
-            gripper.connect(simulation_prim_path=prim_path)
-        else:
+        # ==================== Run Skill ============================================
+        if ip:
             gripper.connect(ip=ip, protocol=protocol)
-    except (ConnectionError, OSError) as e:
-        logger.error(f"Error occurred: {e}")
+            logger.success(f"Connected to the gripper at {ip}.")
+        elif prim_path:
+            gripper.connect(simulation_prim_path=prim_path)
+            logger.success(f"Connected to the gripper at {prim_path}.")
+    except RuntimeError as e:
+        logger.error(f"Connection failed: {e}")
     finally:
         gripper.disconnect()
+        gripper.shutdown()
+        logger.success("Disconnected.")
 
 
 if __name__ == "__main__":
@@ -43,9 +49,10 @@ if __name__ == "__main__":
     p.add_argument("--protocol",
                    choices=["MODBUS_TCP"],
                    default="MODBUS_TCP")
-    p.add_argument("--ip", default=None, help="IP for OnRobot Gripper")
-    p.add_argument("--prim_path", type=str, default=None,
-                   help='Isaac Sim gripper prim path, e.g. "/World/onrobot_rg6"')
+    connection_group = p.add_mutually_exclusive_group(required=True)
+    connection_group.add_argument("--ip", default=None, help="IP for OnRobot Gripper")
+    connection_group.add_argument("--prim_path", type=str, default=None,
+                                  help='Isaac Sim gripper prim path, e.g. "/World/onrobot_rg6"')
     args = p.parse_args()
 
     main(ip=args.ip,

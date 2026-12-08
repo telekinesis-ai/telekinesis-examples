@@ -29,8 +29,8 @@ def main(prim_path: str) -> None:
     except (ConnectionError, OSError) as e:
         logger.error(f"Error occurred: {e}")
     finally:
-        if gripper.is_connected:
-            gripper.disconnect()
+        gripper.disconnect()
+        gripper.shutdown()
 
 
 if __name__ == "__main__":

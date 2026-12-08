@@ -1,16 +1,16 @@
 """
 Demonstrates clearing a fault on a parallel gripper and reactivating it.
 
-Supports only Robotiq grippers (Modbus RTU), and Isaac Sim.
+Supports only Robotiq grippers (Modbus RTU), offline, and Isaac Sim.
 
 Usage:
-    python recover_from_fault.py --protocol MODBUS_RTU --serial-port COM4
-    python recover_from_fault.py --prim_path <PRIM_PATH>
+    python recover_from_fault.py [--serial-port COM4] [--prim_path <PRIM_PATH>]
 
 Note:
     The recovery sweeps the fingers fully open and closed, releasing any held
-    object. Run it with nothing between the fingers. A simulated gripper has
-    no faults, so recover_from_fault() is a no-op when connected to Isaac Sim.
+    object. Run it with nothing between the fingers. A simulated gripper and the
+    offline mock gripper have no faults, so recover_from_fault() does nothing in
+    Isaac Sim or without --serial-port or --prim_path.
 """
 
 import argparse
@@ -19,7 +19,7 @@ from loguru import logger
 from telekinesis.synapse.tools.parallel_grippers import robotiq
 
 
-def main(serial_port: str,
+def main(serial_port: str | None,
          protocol: str,
          prim_path: str | None) -> None:
     """Resets and reactivates a Robotiq gripper."""
@@ -29,10 +29,10 @@ def main(serial_port: str,
 
     try:
         #===================== Connect Gripper =================================
-        if prim_path:
-            gripper.connect(simulation_prim_path=prim_path)
-        else:
+        if serial_port:
             gripper.connect(serial_port=serial_port, protocol=protocol)
+        elif prim_path:
+            gripper.connect(simulation_prim_path=prim_path)
 
         # ==================== Run Skill ====================================
         gripper.recover_from_fault()
@@ -41,13 +41,14 @@ def main(serial_port: str,
         logger.error(f"Error occurred: {e}")
     finally:
         gripper.disconnect()
+        gripper.shutdown()
 
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description="Robotiq gripper recover from fault")
     p.add_argument("--protocol", choices=["MODBUS_RTU"], default="MODBUS_RTU")
-    p.add_argument("--serial-port", dest="serial_port", default="COM4",
-                   help="Serial port for MODBUS_RTU")
+    p.add_argument("--serial-port", dest="serial_port", default=None,
+                   help="Serial port for MODBUS_RTU, e.g. COM4")
     p.add_argument("--prim_path", type=str, default=None,
                    help='Isaac Sim gripper prim path, e.g. "/World/robotiq_2f85"')
     args = p.parse_args()

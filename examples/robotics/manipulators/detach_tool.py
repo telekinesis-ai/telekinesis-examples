@@ -79,8 +79,7 @@ def main(ip: str | None,
     except RuntimeError as e:
         logger.error(f"Error occurred: {e}")
     finally:
-        if gripper.is_connected:
-            gripper.disconnect()
+        gripper.disconnect()
         robot.disconnect()
         robot.shutdown()
 

@@ -1,10 +1,16 @@
 """
 Picks one object with a Robotiq Hand-E attached to a UR10e, and visualizes it in Rerun.
 
-Supports Isaac Sim. The same calls run on real hardware once the robot and the
-gripper are connected to it instead.
+Supports Universal Robots (UR), virtual, and Isaac Sim.
+
+- Virtual (no arguments): the robot and the gripper both run offline. The robot moves in
+  Rerun, and the Hand-E fingers open and close at the gripper's datasheet speed.
+- Isaac Sim (--prim_path and --gripper_prim_path): both are connected to the simulation.
+- Real hardware (--ip): the robot connects at that IP, and the Hand-E through the
+  Robotiq URCap on the same UR controller.
 
 Usage:
+    python pick.py [--ip <ROBOT_IP>]
     python pick.py --prim_path <ROBOT_PRIM_PATH> --gripper_prim_path <GRIPPER_PRIM_PATH>
     python pick.py --prim_path <ROBOT_PRIM_PATH> --gripper_prim_path <GRIPPER_PRIM_PATH> --save-rrd pick.rrd
 """
@@ -47,7 +53,10 @@ def log_frame(path: str, base_T_frame: np.ndarray) -> None:
                        colors=[[255, 0, 0], [0, 255, 0], [0, 0, 255]]))
 
 
-def main(prim_path: str, gripper_prim_path: str, save_rrd: str | None) -> None:
+def main(ip: str | None,
+         prim_path: str | None,
+         gripper_prim_path: str | None,
+         save_rrd: str | None) -> None:
     """Pick one object and lift it."""
 
     #===================== Start Rerun ==========================================
@@ -58,7 +67,7 @@ def main(prim_path: str, gripper_prim_path: str, save_rrd: str | None) -> None:
     gripper = robotiq.RobotiqHandE()
 
     # ==================== Visualization (Optional) =============================
-    # The robot follows the simulation live. Attaching the gripper below draws it
+    # The robot is drawn live in every mode. Attaching the gripper below draws it
     # on the flange, and the pick pose and the pre-pick pose are drawn as axes.
     robot.visualize_rerun(recording_stream=recording)
 
@@ -70,8 +79,13 @@ def main(prim_path: str, gripper_prim_path: str, save_rrd: str | None) -> None:
 
     try:
         #===================== Connect Robot and Gripper ========================
-        robot.connect(simulation_prim_path=prim_path)
-        gripper.connect(simulation_prim_path=gripper_prim_path)
+        # Neither --ip nor --prim_path: both stay offline.
+        if ip:
+            robot.connect(ip=ip)
+            gripper.connect(ip=ip, protocol="URCAP")  # the URCap on the UR controller
+        elif prim_path:
+            robot.connect(simulation_prim_path=prim_path)
+            gripper.connect(simulation_prim_path=gripper_prim_path)
         robot.attach_tool(gripper)
 
         # ==================== Run Skill ========================================
@@ -86,24 +100,30 @@ def main(prim_path: str, gripper_prim_path: str, save_rrd: str | None) -> None:
         logger.error(f"Error occurred: {e}")
         rr.log("/pick/status", rr.TextLog(f"Pick failed: {e}"))
     finally:
-        if gripper.is_connected:
-            gripper.disconnect()
+        gripper.disconnect()
+        gripper.shutdown()
         robot.disconnect()
         robot.shutdown()
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Pick Synapse example")
-    parser.add_argument("--prim_path", type=str, required=True,
+    parser.add_argument("--ip", type=str, default=None,
+                         help="UR robot IP address for real hardware, e.g. 192.168.1.100")
+    parser.add_argument("--prim_path", type=str, default=None,
                          help='Isaac Sim robot prim path, e.g. '
                               '"/World/vention_table/robot_mount/UR10e_assembly/UR10e"')
-    parser.add_argument("--gripper_prim_path", type=str, required=True,
+    parser.add_argument("--gripper_prim_path", type=str, default=None,
                          help='Isaac Sim gripper prim path, e.g. '
-                              '"/World/vention_table/robot_mount/UR10e_assembly/Hand_E"')
+                              '"/World/vention_table/robot_mount/UR10e_assembly/Hand_E". '
+                              'Required with --prim_path.')
     parser.add_argument("--save-rrd", type=str, default=None,
                          help="Save the Rerun recording to this .rrd file instead of opening the viewer")
     args = parser.parse_args()
+    if args.prim_path and not args.gripper_prim_path:
+        parser.error("--prim_path needs --gripper_prim_path: the pick needs the simulated gripper")
 
-    main(prim_path=args.prim_path,
+    main(ip=args.ip,
+         prim_path=args.prim_path,
          gripper_prim_path=args.gripper_prim_path,
          save_rrd=args.save_rrd)

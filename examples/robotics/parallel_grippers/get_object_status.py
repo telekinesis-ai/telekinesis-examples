@@ -1,12 +1,15 @@
 """
 Reads the object-detection status of a parallel gripper, and shows the gripper in Rerun.
 
-Supports OnRobot and Robotiq grippers, and Isaac Sim.
+Supports OnRobot and Robotiq grippers, offline, and Isaac Sim.
 
 Usage:
-    python get_object_status.py --ip <GRIPPER_IP>
-    python get_object_status.py --prim_path <PRIM_PATH>
+    python get_object_status.py [--ip <GRIPPER_IP>] [--prim_path <PRIM_PATH>]
     python get_object_status.py --prim_path <PRIM_PATH> --save-rrd get_object_status.rrd
+
+Note:
+    Without --ip or --prim_path the gripper runs offline, on a mock gripper in memory. The
+    mock has no contact sensing: a full close reports STOPPED_OUTER_OBJECT, a held part.
 """
 
 import argparse
@@ -37,10 +40,10 @@ def main(ip: str | None, prim_path: str | None, save_rrd: str | None) -> None:
 
     try:
         #===================== Connect Gripper =================================
-        if prim_path:
-            gripper.connect(simulation_prim_path=prim_path)
-        else:
+        if ip:
             gripper.connect(ip=ip, protocol="MODBUS_TCP")
+        elif prim_path:
+            gripper.connect(simulation_prim_path=prim_path)
 
         # ==================== Visualization (Optional) =========================
         # Draw the gripper before it moves. Scrub the "step" timeline in the viewer
@@ -61,8 +64,8 @@ def main(ip: str | None, prim_path: str | None, save_rrd: str | None) -> None:
     except (ConnectionError, OSError, RuntimeError) as e:
         logger.error(f"Error occurred: {e}")
     finally:
-        if gripper.is_connected:
-            gripper.disconnect()
+        gripper.disconnect()
+        gripper.shutdown()
 
 
 if __name__ == "__main__":
@@ -73,7 +76,5 @@ if __name__ == "__main__":
     parser.add_argument("--save-rrd", type=str, default=None,
                         help="Save the Rerun recording to this .rrd file instead of opening the viewer")
     args = parser.parse_args()
-    if not (args.ip or args.prim_path):
-        parser.error("provide --ip for real hardware or --prim_path for Isaac Sim")
 
     main(ip=args.ip, prim_path=args.prim_path, save_rrd=args.save_rrd)
