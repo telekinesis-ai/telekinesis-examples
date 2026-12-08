@@ -17,8 +17,10 @@ def generate_raster_path_using_noether_example():
     which side the tool works on: here the tool moves along -X toward the
     outer skin, and the inner panel and everything hidden behind the skin
     are left out. Lines are 5 cm apart (about a sanding pad's width), run
-    horizontally across the door, and alternate direction. Each line stops
-    2 cm inside the part's edges, and pieces shorter than 5 cm are dropped.
+    horizontally across the door, and alternate direction. Faces up to 80
+    degrees from the tool are kept, each line stops 5 mm inside the part's
+    edges, and only pieces shorter than 1 cm are dropped, so the narrow
+    window-frame pillars are covered too.
     """
     # ===================== Load Data ==========================================
     # Rear car door from NVIDIA SimReady Assets (CC BY 4.0), converted from USD
@@ -35,14 +37,14 @@ def generate_raster_path_using_noether_example():
         point_spacing=0.02,
         approach_direction=[-1.0, 0.0, 0.0],
         raster_direction=[0.0, 1.0, 0.0],
-        max_normal_angle_deg=60.0,
-        edge_trim=0.02,
-        min_segment_length=0.05,
+        max_normal_angle_deg=80.0,
+        edge_trim=0.005,
+        min_segment_length=0.01,
     )
 
     # ===================== Log ================================================
-    frames = np.asarray(surface_frames.data)
-    ids = np.asarray(segment_ids.data)
+    frames = surface_frames.data
+    ids = segment_ids.data
     segments = np.unique(ids, axis=0)
     logger.success(f"Planned a raster path over {mesh}")
     logger.success(f"Results: {surface_frames}, {segment_ids}")
