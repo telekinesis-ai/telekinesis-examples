@@ -6,7 +6,7 @@ the simulation-only isaacsim.SuctionGripper, which only accepts `simulation_prim
 it has no hardware transport.
 
 Usage:
-    python connection_and_disconnection.py (--ip <ROBOT_IP> | --serial-port COM3 | --prim_path <PRIM_PATH>)
+    python connection_and_disconnection.py (--ip <ROBOT_IP> | --prim_path <PRIM_PATH>)
     python connection_and_disconnection.py --protocol MODBUS_RTU --serial-port COM3
 
 Note:

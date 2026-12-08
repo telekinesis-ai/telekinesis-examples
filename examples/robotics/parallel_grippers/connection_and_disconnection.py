@@ -36,7 +36,7 @@ def main(ip: str | None,
         elif prim_path:
             gripper.connect(simulation_prim_path=prim_path)
             logger.success(f"Connected to the gripper at {prim_path}.")
-    except RuntimeError as e:
+    except (ConnectionError, OSError, RuntimeError) as e:
         logger.error(f"Connection failed: {e}")
     finally:
         gripper.disconnect()

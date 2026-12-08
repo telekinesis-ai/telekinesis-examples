@@ -8,8 +8,9 @@ Usage:
 
 Note:
     Without --ip or --prim_path the gripper runs offline: a mock gripper in memory moves
-    the fingers at the model's datasheet speed, and Rerun shows them. A new gripper starts
-    fully open, so open() is closed first here to show the fingers moving.
+    the fingers at the model's datasheet speed, and Rerun shows them. The mock starts
+    fully open, so the example closes the gripper first, in every mode, so that open()
+    has something to show. On real hardware, keep the fingers clear.
 
     Experimental gripper support for Isaac Sim: OnRobot RG2, RG6; Robotiq 2F140, HandE,
     2F85 (USD-based simulation only); Schunk EGU50, PZV64. Schunk EGP and PZN+ are not

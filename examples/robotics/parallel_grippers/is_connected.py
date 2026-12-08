@@ -40,7 +40,7 @@ def main(ip: str | None, prim_path: str | None) -> None:
 
         # ==================== Run Skill ============================================
         logger.success(f"is_connected after connect(): {gripper.is_connected}")
-    except RuntimeError as e:
+    except (ConnectionError, OSError, RuntimeError) as e:
         logger.error(f"Connection failed: {e}")
     finally:
         gripper.shutdown()

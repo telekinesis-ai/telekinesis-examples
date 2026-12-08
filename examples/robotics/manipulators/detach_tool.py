@@ -80,6 +80,7 @@ def main(ip: str | None,
         logger.error(f"Error occurred: {e}")
     finally:
         gripper.disconnect()
+        gripper.shutdown()
         robot.disconnect()
         robot.shutdown()
 
