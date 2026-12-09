@@ -1,0 +1,100 @@
+{
+  "source": "telekinesis-iris rfdetr_segmedium_epson_synthetic_real_finetuned_1, confidence 0.3, on examples/v1/images/male_pin_connector_binpicking.png",
+  "instances": [
+    {
+      "label": 1,
+      "class_name": "50_pin_male_Centronics_connector",
+      "score": 0.953
+    },
+    {
+      "label": 2,
+      "class_name": "50_pin_male_Centronics_connector",
+      "score": 0.942
+    },
+    {
+      "label": 3,
+      "class_name": "panel_mount_pilot_light",
+      "score": 0.941
+    },
+    {
+      "label": 4,
+      "class_name": "multi_pin_circular_connector",
+      "score": 0.94
+    },
+    {
+      "label": 5,
+      "class_name": "black_cable_gland",
+      "score": 0.94
+    },
+    {
+      "label": 6,
+      "class_name": "black_cable_gland",
+      "score": 0.939
+    },
+    {
+      "label": 7,
+      "class_name": "panel_mount_pilot_light",
+      "score": 0.939
+    },
+    {
+      "label": 8,
+      "class_name": "50_pin_male_Centronics_connector",
+      "score": 0.933
+    },
+    {
+      "label": 9,
+      "class_name": "multi_pin_circular_connector",
+      "score": 0.933
+    },
+    {
+      "label": 10,
+      "class_name": "black_cable_gland",
+      "score": 0.931
+    },
+    {
+      "label": 11,
+      "class_name": "panel_mount_pilot_light",
+      "score": 0.926
+    },
+    {
+      "label": 12,
+      "class_name": "black_cable_gland",
+      "score": 0.925
+    },
+    {
+      "label": 13,
+      "class_name": "multi_pin_circular_connector",
+      "score": 0.9
+    },
+    {
+      "label": 14,
+      "class_name": "panel_mount_pilot_light",
+      "score": 0.886
+    },
+    {
+      "label": 15,
+      "class_name": "50_pin_male_Centronics_connector",
+      "score": 0.861
+    },
+    {
+      "label": 16,
+      "class_name": "black_cable_gland",
+      "score": 0.844
+    },
+    {
+      "label": 17,
+      "class_name": "multi_pin_circular_connector",
+      "score": 0.795
+    },
+    {
+      "label": 18,
+      "class_name": "50_pin_male_Centronics_connector",
+      "score": 0.621
+    },
+    {
+      "label": 19,
+      "class_name": "multi_pin_circular_connector",
+      "score": 0.479
+    }
+  ]
+}
