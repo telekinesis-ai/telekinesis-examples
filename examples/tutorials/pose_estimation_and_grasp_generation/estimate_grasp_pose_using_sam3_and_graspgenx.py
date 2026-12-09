@@ -74,7 +74,6 @@ def estimate_grasp_pose_using_sam3_and_graspgenx_example():
     voxel_size = 0.002  # m; point cloud downsampling
     num_grasps = 200  # grasps GraspGenX samples per detection
     topk_num_grasps = 100  # best grasps kept per detection
-    seed = 0  # reproducible sampling
     use_scene_collision = True  # drop grasps that hit neighbouring parts
     collision_threshold = 0.005  # m; minimum gripper clearance
     max_approach_angle_deg = 45.0  # max tilt from the camera's viewing axis
@@ -93,7 +92,6 @@ def estimate_grasp_pose_using_sam3_and_graspgenx_example():
             voxel_size=voxel_size,
             num_grasps=num_grasps,
             topk_num_grasps=topk_num_grasps,
-            seed=seed,
             use_scene_collision=use_scene_collision,
             collision_threshold=collision_threshold,
             max_approach_angle_deg=max_approach_angle_deg,
