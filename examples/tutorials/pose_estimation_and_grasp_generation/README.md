@@ -21,40 +21,36 @@ and returns the pose. Inputs and outputs are Telekinesis datatypes.
 | `estimate_planar_pose_using_mask_and_hu_moments.py` | your instance masks → contours → Hu-moment match → planar pose | `[x, y, z, 0, 0, yaw]` | picking with your own segmentation model |
 
 In the "your mask" pipelines, the segmentation runs on the client (here a
-custom Iris model trained on the parts); its output is the skill's input.
+custom Iris model trained on the parts); the example loads that model's saved
+output, which is the skill's input.
 
 ## Data
 
-Real captures from industrial cells (`data/pose_estimation_and_grasp_generation`
-and `assets.telekinesis.ai`):
+Public images and files on `assets.telekinesis.ai`:
 
 - **Connector bin** – RealSense RGB-D frame of a bin of mixed connectors,
-  the Centronics connector CAD, taught Robotiq Hand-E grasps, and the output
-  of the custom Iris segmentation model.
-- **Carrier ring** – top-down IDS image of a machined carrier ring on a
-  conveyor, with its outline taken from a separate reference photo.
-- **Cast housings** – the same IDS camera over a bin of cast aluminium
-  housings.
+  the Centronics connector CAD, its top-down outline, taught Robotiq Hand-E
+  grasps, and the saved output of the custom Iris segmentation model.
+- **Parts on a conveyor** – top-down image of eye bolts and gears on a
+  conveyor belt, with an eye-bolt outline as the template.
+- **Flat metal bars** – top-down grayscale image of flat metal bars in a bin.
 
-The IDS scenes have no depth camera: parts lie on a surface at a known
-working distance (0.25 m), so a constant depth map is used.
+The conveyor and bin images have no depth camera: parts lie on a surface at a
+known working distance, so a constant depth map is used.
 
 Each example is self-contained: it loads its own image, depth image, camera
 calibration, mesh, masks and grasps as Telekinesis datatypes
 (`datatypes.Image`, `DepthImage`, `CameraCalibration`, `Mesh3D`,
-`SegmentationImage`, `Transforms3D`), and shows its results with
-`datatypes.visualize`.
+`SegmentationImage`, `Transforms3D`), and shows its results in Rerun with
+three views: the detection, the image with the detection and the pose, and the
+3D scene.
 
 ## Run
 
 ```bash
-python examples/tutorials/pose_estimation_and_grasp_generation/estimate_planar_pose_using_birefnet_and_pca.py
+python examples/tutorials/pose_estimation_and_grasp_generation/estimate_planar_pose_using_sam3_and_pca.py
 python examples/tutorials/pose_estimation_and_grasp_generation/estimate_grasp_pose_using_icp_and_hardcoded_grasps.py
 ```
-
-Add `--no-visualize` to skip the rerun viewer. The custom-model examples take
-`--iris-model path/to/model.onnx` to run your own exported Iris model on the
-client (needs `onnxruntime`); without it they use the saved model output.
 
 Every skill returns its poses in the camera frame (`camera_T_object`,
 `camera_T_tcp`). On a real cell, convert them with your hand-eye

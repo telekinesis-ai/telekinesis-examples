@@ -6,8 +6,9 @@ Application: picking a known part (here a 50-pin Centronics connector)
 from a bin of mixed parts, e.g. machine tending or assembly feeding.
 
 1. Client side: a custom Iris segmentation model, trained on these parts,
-   finds every part in the image. Its Centronics mask is the input of the
-   server skill.
+   finds every part in the image. Its saved output is loaded here, so the
+   example runs anywhere. Its Centronics mask is the input of the server
+   skill.
 2. Server side, one request (`vitreous.estimate_grasp_pose_using_cad_model`):
    - FoundationPose (colour + depth) fits the CAD to the masked part.
    - the antipodal sampler finds pairs of opposite-facing CAD surfaces the
@@ -17,47 +18,34 @@ from a bin of mixed parts, e.g. machine tending or assembly feeding.
    - Grasps approaching more than `max_approach_angle_deg` off the camera's
      viewing axis are dropped and the rest are ranked. Every pose comes
      back in the camera frame (`camera_T_object`, `camera_T_tcp`).
-
-Without `--iris-model`, the saved output of the custom model is used.
 """
 
-import argparse
-import json
-from pathlib import Path
-
 import numpy as np
+import requests
 import rerun as rr
+import rerun.blueprint as rrb
 from loguru import logger
 
 from telekinesis import datatypes, vitreous
 
 
-def estimate_grasp_pose_using_foundation_pose_and_antipodal_sampler_example(iris_model=None, visualize=True):
-    """Finds the connector's pose and a grasp on it.
-
-    Args:
-        iris_model: Path of an exported Iris segmentation model (`.onnx`) to
-            run on the client. Without it, that model's saved output is used.
-        visualize: Whether to show the result in the rerun viewer.
-    """
+def estimate_grasp_pose_using_foundation_pose_and_antipodal_sampler_example():
+    """Finds the connector's pose and a grasp on it."""
     # ===================== Load Data ==========================================
-    examples_url = "https://assets.telekinesis.ai/examples/v1"
-    data_dir = (
-        Path(__file__).resolve().parents[3] / "data" / "pose_estimation_and_grasp_generation"
-    )
-
     # RealSense D4xx RGB-D frame of a bin of mixed connectors. The depth
     # image is stored in millimetres; depth_scale converts it to metres.
     rgb_image = datatypes.Image.from_url(
-        f"{examples_url}/images/male_pin_connector_binpicking.png"
+        "https://assets.telekinesis.ai/examples/v1/images/male_pin_connector_binpicking.png"
     )
     depth_image = datatypes.DepthImage.from_url(
-        f"{examples_url}/depth_images/male_pin_connector_binpicking.png",
+        "https://assets.telekinesis.ai/examples/v1/depth_images/male_pin_connector_binpicking.png",
         depth_scale=0.001,
     )
 
     # CAD model of the 50-pin male Centronics connector, in metres.
-    mesh = datatypes.Mesh3D.from_url(f"{examples_url}/meshes/male_pin_connector.obj")
+    mesh = datatypes.Mesh3D.from_url(
+        "https://assets.telekinesis.ai/examples/v1/meshes/male_pin_connector.obj"
+    )
 
     # ===================== Camera Calibration =================================
     # RealSense colour-camera intrinsics, [[fx, 0, cx], [0, fy, cy], [0, 0, 1]].
@@ -74,48 +62,41 @@ def estimate_grasp_pose_using_foundation_pose_and_antipodal_sampler_example(iris
         height=rgb_image.height,
     )
 
-    # ===================== Segment Parts (Client Side) ========================
-    # The custom Iris model labels every part: 0 = background, 1..N = parts,
-    # best score first. With `iris_model` it runs here; without it, that
-    # same model's saved output is loaded, so the example runs anywhere.
-    if iris_model is None:
-        labels = np.asarray(
-            datatypes.SegmentationImage.from_path(
-                str(data_dir / "mixed_connectors_bin_instance_labels.png")
-            ).data,
-            np.uint8,
-        )
-        instances = json.loads(
-            (data_dir / "mixed_connectors_bin_instances.json").read_text()
-        )["instances"]
-    else:
-        from telekinesis.iris.deploy import Model  # pylint: disable=import-outside-toplevel
-
-        prediction = Model(iris_model).predict(
-            np.asarray(rgb_image.data), confidence_threshold=0.3
-        )
-        labels = np.zeros(prediction.masks.shape[1:], np.uint8)
-        instances = []
-        for label, index in enumerate(np.argsort(-prediction.scores), start=1):
-            labels[prediction.masks[index] & (labels == 0)] = label
-            class_name = (
-                prediction.class_names[index]
-                if prediction.class_names
-                else str(prediction.class_ids[index])
-            )
-            instances.append(
-                {"label": label, "class_name": class_name, "score": float(prediction.scores[index])}
-            )
+    # ===================== Segment Parts ======================================
+    # The saved output of a custom Iris segmentation model trained on these
+    # parts: 0 = background, 1..N = parts, best score first.
+    instance_labels = datatypes.SegmentationImage.from_url(
+        "https://assets.telekinesis.ai/examples/v1/images/mixed_connectors_bin_instance_labels.png"
+    )
+    instances = requests.get(
+        "https://assets.telekinesis.ai/examples/v1/data/mixed_connectors_bin_instances.json",
+        timeout=30,
+    ).json()["instances"]
 
     # Keep the model's best Centronics connector.
     connector = next(i for i in instances if i["class_name"].startswith("50_pin_male"))
-    mask = datatypes.SegmentationImage((labels == connector["label"]).astype(np.uint8))
+    mask = datatypes.SegmentationImage(
+        (instance_labels.data == connector["label"]).astype(np.uint8)
+    )
     logger.info(
         f"Custom model: {len(instances)} parts; using Centronics instance "
         f"{connector['label']} (score {connector['score']:.2f})"
     )
 
     # ===================== Run Skill ==========================================
+    num_grasps = 300  # antipodal grasps sampled on the CAD
+    alignment_axis_W = [
+        0.0,
+        0.0,
+        1.0,
+    ]  # prefer grasps approaching along camera +z, down into the bin
+    max_approach_angle_deg = (
+        45.0  # drop grasps tilted more than this off the camera's viewing axis
+    )
+    min_fit_score = (
+        0.5  # fail if less than half of the part's points lie on the posed CAD
+    )
+
     grasp_pose, grasp_poses, grasp_scores, object_pose, fit_score = (
         vitreous.estimate_grasp_pose_using_cad_model(
             rgb_image=rgb_image,
@@ -125,68 +106,134 @@ def estimate_grasp_pose_using_foundation_pose_and_antipodal_sampler_example(iris
             mask=mask,
             pose_estimator="foundation_pose",
             grasp_generator="antipodal_sampler",
-            num_grasps=300,
-            # Prefer grasps that approach along the camera's viewing axis
-            # (camera +z), i.e. straight down into the bin.
-            alignment_axis_W=[0.0, 0.0, 1.0],
-            # Poses come back in the camera frame. The camera looks down into
-            # the bin, so dropping grasps that approach more than 45 deg off
-            # its viewing axis keeps grasps that come from above.
-            max_approach_angle_deg=45.0,
-            # Fail if less than half of the part's points lie on the posed CAD.
-            min_fit_score=0.5,
+            num_grasps=num_grasps,
+            alignment_axis_W=alignment_axis_W,
+            max_approach_angle_deg=max_approach_angle_deg,
+            min_fit_score=min_fit_score,
         )
     )
 
     # ===================== Log ================================================
-    logger.success(
-        f"{len(grasp_scores.data)} grasps, CAD fit {fit_score.data:.2f}, "
-        f"best grasp score {grasp_scores.data[0]:.2f}"
+    logger.info(
+        f"grasp_pose (camera_T_tcp, contact midpoint):\n{np.round(grasp_pose.data, 4)}"
     )
-    logger.info(f"Object pose (camera_T_object):\n{np.round(object_pose.data, 4)}")
-    logger.info(f"Best grasp (camera_T_tcp, contact midpoint):\n{np.round(grasp_pose.data, 4)}")
+    logger.info(f"object_pose (camera_T_object):\n{np.round(object_pose.data, 4)}")
+    logger.info(
+        f"num_grasps: {len(grasp_scores.data)}, best grasp score: {grasp_scores.data[0]}"
+    )
+    logger.info(f"fit_score: {fit_score.data}")
 
-    # ===================== Visualization (Optional) ===========================
-    if visualize:
-        rr.init("estimate_grasp_pose_using_foundation_pose_and_antipodal_sampler_example", spawn=True)
-        datatypes.visualize(rgb_image, entity_path="/image")
-        datatypes.visualize(mask, entity_path="/image/mask")
+    # ===================== Visualization ======================================
+    camera_T_object, camera_T_tcp = object_pose.data, grasp_pose.data
 
-        # The scene as a point cloud in the camera frame.
-        depth = np.asarray(depth_image.depth)
-        rows, cols = np.nonzero((depth > 0) & (depth < 1.0))
-        pixels = np.column_stack((cols, rows, np.ones(len(rows))))
-        positions = (pixels @ np.linalg.inv(intrinsic_matrix).T) * depth[rows, cols, None]
-        scene_cloud = datatypes.PointCloud(
-            positions=positions.astype(np.float32),
-            colors=np.asarray(rgb_image.data)[rows, cols],
-        )
-        datatypes.visualize(scene_cloud, entity_path="/scene/points")
-
-        # The CAD at the estimated pose and the best 5 grasps (already in
-        # the camera frame).
-        camera_T_object = np.asarray(object_pose.data)
-        vertices = np.asarray(mesh.vertex_positions)
-        datatypes.visualize(
-            datatypes.Mesh3D(
-                vertex_positions=vertices @ camera_T_object[:3, :3].T + camera_T_object[:3, 3],
-                triangle_indices=np.asarray(mesh.triangle_indices),
+    rr.init(
+        "estimate_grasp_pose_using_foundation_pose_and_antipodal_sampler_example",
+        spawn=True,
+    )
+    rr.send_blueprint(
+        rrb.Horizontal(
+            rrb.Vertical(
+                rrb.Spatial2DView(origin="/detection", name="Detection"),
+                rrb.Spatial2DView(
+                    origin="/image", name="Image with Detection and Pose"
+                ),
             ),
-            entity_path="/scene/cad",
+            rrb.Spatial3DView(origin="/scene", name="3D Scene"),
+            column_shares=[1, 2],
         )
-        datatypes.visualize(
-            datatypes.Transforms3D(np.asarray(grasp_poses.data)[:5]),
-            entity_path="/scene/grasps",
-        )
+    )
+
+    # Detection: the Centronics connector's mask.
+    datatypes.visualize(mask, entity_path="/detection")
+
+    # Image with detection and pose: the mask in green over the image and the
+    # object pose's and the best grasp's 3 cm axes projected into the image
+    # (X red, Y green, Z blue).
+    datatypes.visualize(rgb_image, entity_path="/image")
+    rr.log(
+        "/image/detection",
+        rr.AnnotationContext(
+            [(0, "background", (0, 0, 0, 0)), (1, "detection", (0, 220, 120))]
+        ),
+    )
+    rr.log(
+        "/image/detection",
+        rr.SegmentationImage((mask.data > 0).astype(np.uint8), opacity=0.4),
+    )
+    points = camera_T_object[:3, 3] + np.vstack(
+        [np.zeros(3), 0.03 * camera_T_object[:3, :3].T]
+    )
+    pixels = (points @ intrinsic_matrix.T)[:, :2] / points[:, 2:]
+    rr.log(
+        "/image/object_pose",
+        rr.Arrows2D(
+            origins=[pixels[0]] * 3,
+            vectors=pixels[1:] - pixels[0],
+            colors=[[255, 0, 0], [0, 255, 0], [0, 0, 255]],
+            radii=2,
+        ),
+    )
+    points = camera_T_tcp[:3, 3] + np.vstack(
+        [np.zeros(3), 0.03 * camera_T_tcp[:3, :3].T]
+    )
+    pixels = (points @ intrinsic_matrix.T)[:, :2] / points[:, 2:]
+    rr.log(
+        "/image/grasp_pose",
+        rr.Arrows2D(
+            origins=[pixels[0]] * 3,
+            vectors=pixels[1:] - pixels[0],
+            colors=[[255, 0, 0], [0, 255, 0], [0, 0, 255]],
+            radii=2,
+        ),
+    )
+
+    # 3D scene: the coloured point cloud in the camera frame, the CAD at the
+    # estimated pose, and the pose and the best grasp as 3 cm axes. The skill
+    # keeps the valid pixels within 1 m in pixel order, so the same pixels give
+    # the colours.
+    point_cloud = vitreous.convert_depth_image_to_point_cloud(
+        depth_image=depth_image,
+        intrinsic_matrix=intrinsic_matrix,
+        depth_max=1.0,
+    )
+    kept = (depth_image.depth > 0) & (depth_image.depth <= 1.0)
+    datatypes.visualize(
+        datatypes.PointCloud(
+            positions=point_cloud.positions, colors=rgb_image.data[kept]
+        ),
+        entity_path="/scene/point_cloud",
+    )
+    # The CAD at the estimated pose.
+    rr.log(
+        "/scene/model",
+        rr.Transform3D(
+            translation=camera_T_object[:3, 3], mat3x3=camera_T_object[:3, :3]
+        ),
+    )
+    datatypes.visualize(mesh, entity_path="/scene/model")
+    rr.log(
+        "/scene/object_pose",
+        rr.Transform3D(
+            translation=camera_T_object[:3, 3], mat3x3=camera_T_object[:3, :3]
+        ),
+        rr.Arrows3D(
+            origins=np.zeros((3, 3)),
+            vectors=0.03 * np.eye(3),
+            colors=[[255, 0, 0], [0, 255, 0], [0, 0, 255]],
+            radii=0.0015,
+        ),
+    )
+    rr.log(
+        "/scene/grasp_pose",
+        rr.Transform3D(translation=camera_T_tcp[:3, 3], mat3x3=camera_T_tcp[:3, :3]),
+        rr.Arrows3D(
+            origins=np.zeros((3, 3)),
+            vectors=0.03 * np.eye(3),
+            colors=[[255, 0, 0], [0, 255, 0], [0, 0, 255]],
+            radii=0.0015,
+        ),
+    )
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--iris-model",
-        type=Path,
-        help="exported Iris segmentation model (.onnx) to run on the client",
-    )
-    parser.add_argument("--no-visualize", action="store_true")
-    args = parser.parse_args()
-    estimate_grasp_pose_using_foundation_pose_and_antipodal_sampler_example(args.iris_model, not args.no_visualize)
+    estimate_grasp_pose_using_foundation_pose_and_antipodal_sampler_example()
