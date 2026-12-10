@@ -21,16 +21,24 @@ and returns the pose. Inputs and outputs are Telekinesis datatypes.
 | `estimate_planar_pose_using_mask_and_hu_moments.py` | your instance masks → contours → Hu-moment match → planar pose | `[x, y, z, 0, 0, yaw]` | picking with your own segmentation model |
 
 In the "your mask" pipelines, the segmentation runs on the client (here a
-custom Iris model trained on the parts); the example loads that model's saved
-output, which is the skill's input.
+custom Iris RF-DETR instance-segmentation model trained on the slotted
+bracket); the example loads that model's saved output, which is the skill's
+input. To produce it for your own images, run the exported model with Iris
+(`telekinesis.iris.deploy.Model("best.onnx").predict(image_path)`), write the
+instance masks as a label image (0 = background, 1..N = parts, best score
+first) and the per-label class and score as a JSON list.
 
 ## Data
 
 Public images and files on `assets.telekinesis.ai`:
 
-- **Connector bin** – RealSense RGB-D frame of a bin of mixed connectors,
-  the Centronics connector CAD, its top-down outline, taught Robotiq Hand-E
-  grasps, and the saved output of the custom Iris segmentation model.
+- **Bracket bin** – RealSense RGB-D frame (848x480, depth in 0.1 mm units)
+  of a bin of four slotted brackets, the bracket CAD, its top-down outline,
+  taught Robotiq Hand-E grasps, and the saved output of the custom Iris
+  segmentation model. Used by the four CAD grasp examples and
+  `estimate_planar_pose_using_mask_and_hu_moments.py`.
+- **Connector bin** – RealSense RGB-D frame of a bin of mixed connectors, used
+  by `estimate_grasp_pose_using_sam3_and_graspgenx.py`.
 - **Parts on a conveyor** – top-down image of eye bolts and gears on a
   conveyor belt, with an eye-bolt outline as the template.
 - **Flat metal bars** – top-down grayscale image of flat metal bars in a bin.

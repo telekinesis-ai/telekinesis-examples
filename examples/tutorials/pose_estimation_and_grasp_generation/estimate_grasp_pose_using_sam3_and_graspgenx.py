@@ -138,9 +138,6 @@ def estimate_grasp_pose_using_sam3_and_graspgenx_example():
         rr.AnnotationContext(
             [(0, "background", (0, 0, 0, 0)), (1, "detection", (0, 220, 120))]
         ),
-    )
-    rr.log(
-        "/image/detection",
         rr.SegmentationImage((mask.data > 0).astype(np.uint8), opacity=0.4),
     )
     if found:
@@ -176,12 +173,7 @@ def estimate_grasp_pose_using_sam3_and_graspgenx_example():
         rr.log(
             "/scene/grasp_pose",
             rr.Transform3D(translation=pose[:3, 3], mat3x3=pose[:3, :3]),
-            rr.Arrows3D(
-                origins=np.zeros((3, 3)),
-                vectors=0.05 * np.eye(3),
-                colors=[[255, 0, 0], [0, 255, 0], [0, 0, 255]],
-                radii=0.0025,
-            ),
+            rr.TransformAxes3D(axis_length=0.05),
         )
         rr.log(
             "/scene/gripper",

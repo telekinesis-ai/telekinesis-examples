@@ -2,13 +2,13 @@
 Demonstrates CAD-based bin picking: your segmentation model + point-to-plane ICP +
 taught grasps, in one request.
 
-Application: picking a known part (here a 50-pin Centronics connector)
-from a bin of mixed parts, e.g. machine tending or assembly feeding.
+Application: picking a known part (here a slotted bracket) from a bin of
+identical parts, e.g. machine tending or assembly feeding.
 
 1. Client side: a custom Iris segmentation model, trained on these parts,
    finds every part in the image. Its saved output is loaded here, so the
-   example runs anywhere. Its Centronics mask is the input of the server
-   skill.
+   example runs anywhere. The best-scoring part's mask is the input of the
+   server skill.
 2. Server side, one request (`vitreous.estimate_grasp_pose_using_cad_model`):
    - point-to-plane ICP fits the CAD to the part's masked depth points
      (depth only; no colour needed). It starts from several rotations
@@ -22,8 +22,10 @@ from a bin of mixed parts, e.g. machine tending or assembly feeding.
      back in the camera frame (`camera_T_object`, `camera_T_tcp`).
 """
 
+import json
+from pathlib import Path
+
 import numpy as np
-import requests
 import rerun as rr
 import rerun.blueprint as rrb
 from loguru import logger
@@ -31,40 +33,43 @@ from loguru import logger
 from telekinesis import datatypes, vitreous
 
 
+# TEMPORARY: local copies of the files, until they are uploaded to the assets server.
+DATA = (
+    Path(__file__).resolve().parents[3]
+    / "data"
+    / "pose_estimation_and_grasp_generation"
+)
+
+
 def estimate_grasp_pose_using_icp_and_hardcoded_grasps_example():
-    """Finds the connector's pose and a grasp on it."""
+    """Finds the bracket's pose and a grasp on it."""
     # ===================== Load Data ==========================================
-    # RealSense D4xx RGB-D frame of a bin of mixed connectors. The depth
-    # image is stored in millimetres; depth_scale converts it to metres.
-    rgb_image = datatypes.Image.from_url(
-        "https://assets.telekinesis.ai/examples/v1/images/male_pin_connector_binpicking.png"
-    )
-    depth_image = datatypes.DepthImage.from_url(
-        "https://assets.telekinesis.ai/examples/v1/depth_images/male_pin_connector_binpicking.png",
-        depth_scale=0.001,
+    # RealSense RGB-D frame of a bin of slotted brackets. The depth image
+    # is stored in units of 0.1 mm; depth_scale converts it to metres.
+    rgb_image = datatypes.Image.from_path(DATA / "images/bracket_bin.png")
+    depth_image = datatypes.DepthImage.from_path(
+        DATA / "depth_images/bracket_bin.png",
+        depth_scale=0.0001,
     )
 
-    # CAD model of the 50-pin male Centronics connector, in metres.
-    mesh = datatypes.Mesh3D.from_url(
-        "https://assets.telekinesis.ai/examples/v1/meshes/male_pin_connector.obj"
-    )
+    # CAD model of the slotted bracket, in metres.
+    mesh = datatypes.Mesh3D.from_path(DATA / "meshes/slotted_bracket.obj")
 
-    # Taught Robotiq Hand-E TCP grasps in the connector's CAD frame, preferred
+    # Taught Robotiq Hand-E TCP grasps in the bracket's CAD frame, preferred
     # first: each row is [x, y, z] in metres and [rx, ry, rz] xyz Euler angles
     # in degrees.
     taught_grasps = datatypes.Transforms3D.from_pose(
-        requests.get(
-            "https://assets.telekinesis.ai/examples/v1/data/centronics_connector_taught_grasps.json",
-            timeout=30,
-        ).json()["grasps"]
+        json.loads((DATA / "data/slotted_bracket_taught_grasps.json").read_text())[
+            "grasps"
+        ]
     )
 
     # ===================== Camera Calibration =================================
     # RealSense colour-camera intrinsics, [[fx, 0, cx], [0, fy, cy], [0, 0, 1]].
     intrinsic_matrix = np.array(
         [
-            [435.46856689453125, 0.0, 420.7252502441406],
-            [0.0, 434.5237731933594, 244.55136108398438],
+            [429.88900143880596, 0.0, 420.9985841812585],
+            [0.0, 429.47734451593567, 244.810290190968],
             [0.0, 0.0, 1.0],
         ]
     )
@@ -77,22 +82,21 @@ def estimate_grasp_pose_using_icp_and_hardcoded_grasps_example():
     # ===================== Segment Parts ======================================
     # The saved output of a custom Iris segmentation model trained on these
     # parts: 0 = background, 1..N = parts, best score first.
-    instance_labels = datatypes.SegmentationImage.from_url(
-        "https://assets.telekinesis.ai/examples/v1/images/mixed_connectors_bin_instance_labels.png"
+    instance_labels = datatypes.SegmentationImage.from_path(
+        DATA / "images/bracket_bin_instance_labels.png"
     )
-    instances = requests.get(
-        "https://assets.telekinesis.ai/examples/v1/data/mixed_connectors_bin_instances.json",
-        timeout=30,
-    ).json()["instances"]
+    instances = json.loads((DATA / "data/bracket_bin_instances.json").read_text())[
+        "instances"
+    ]
 
-    # Keep the model's best Centronics connector.
-    connector = next(i for i in instances if i["class_name"].startswith("50_pin_male"))
+    # Keep the model's best-scoring bracket (instances are ordered best first).
+    bracket = instances[0]
     mask = datatypes.SegmentationImage(
-        (instance_labels.data == connector["label"]).astype(np.uint8)
+        (instance_labels.data == bracket["label"]).astype(np.uint8)
     )
     logger.info(
-        f"Custom model: {len(instances)} parts; using Centronics instance "
-        f"{connector['label']} (score {connector['score']:.2f})"
+        f"Custom model: {len(instances)} parts; using instance "
+        f"{bracket['label']} (score {bracket['score']:.2f})"
     )
 
     # ===================== Run Skill ==========================================
@@ -119,9 +123,8 @@ def estimate_grasp_pose_using_icp_and_hardcoded_grasps_example():
     )
 
     # ===================== Log ================================================
-    # The connector looks almost the same turned 180 deg about its face
-    # normal, so ICP (depth only) may return that twin pose. Both give valid
-    # grasps because the taught grasps cover both ways up.
+    # The taught grasps cover both faces of the bracket, so valid grasps remain
+    # whichever way up the part lies.
     logger.info(f"grasp_pose (camera_T_tcp):\n{np.round(grasp_pose.data, 4)}")
     logger.info(f"object_pose (camera_T_object):\n{np.round(object_pose.data, 4)}")
     logger.info(
@@ -146,7 +149,7 @@ def estimate_grasp_pose_using_icp_and_hardcoded_grasps_example():
         )
     )
 
-    # Detection: the Centronics connector's mask.
+    # Detection: the bracket's mask.
     datatypes.visualize(mask, entity_path="/detection")
 
     # Image with detection and pose: the mask in green over the image and the
@@ -158,9 +161,6 @@ def estimate_grasp_pose_using_icp_and_hardcoded_grasps_example():
         rr.AnnotationContext(
             [(0, "background", (0, 0, 0, 0)), (1, "detection", (0, 220, 120))]
         ),
-    )
-    rr.log(
-        "/image/detection",
         rr.SegmentationImage((mask.data > 0).astype(np.uint8), opacity=0.4),
     )
     points = camera_T_object[:3, 3] + np.vstack(
@@ -219,22 +219,12 @@ def estimate_grasp_pose_using_icp_and_hardcoded_grasps_example():
         rr.Transform3D(
             translation=camera_T_object[:3, 3], mat3x3=camera_T_object[:3, :3]
         ),
-        rr.Arrows3D(
-            origins=np.zeros((3, 3)),
-            vectors=0.03 * np.eye(3),
-            colors=[[255, 0, 0], [0, 255, 0], [0, 0, 255]],
-            radii=0.0015,
-        ),
+        rr.TransformAxes3D(axis_length=0.03),
     )
     rr.log(
         "/scene/grasp_pose",
         rr.Transform3D(translation=camera_T_tcp[:3, 3], mat3x3=camera_T_tcp[:3, :3]),
-        rr.Arrows3D(
-            origins=np.zeros((3, 3)),
-            vectors=0.03 * np.eye(3),
-            colors=[[255, 0, 0], [0, 255, 0], [0, 0, 255]],
-            radii=0.0015,
-        ),
+        rr.TransformAxes3D(axis_length=0.03),
     )
 
 

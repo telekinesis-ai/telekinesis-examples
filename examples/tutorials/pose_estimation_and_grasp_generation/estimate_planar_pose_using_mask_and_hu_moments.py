@@ -2,19 +2,21 @@
 Demonstrates planar picking from your own segmentation model + Hu moments.
 
 Application: bin or tray picking with a segmentation model trained on
-your parts, when generic segmenters are not reliable. Here: find the
-50-pin Centronics connector among circular connectors, cable glands and
-pilot lights.
+your parts, when generic segmenters are not reliable. Here: pick the slotted
+bracket whose outline best matches the part's CAD outline from a bin of
+brackets.
 
 1. Client side: a custom Iris model segments every part (instance labels).
    Its saved output is loaded here, so the example runs anywhere.
 2. Server side, one request: each part's outline (Retina) is compared with
-   the connector's outline rendered from its CAD using Hu moments, and the
+   the bracket's outline rendered from its CAD using Hu moments, and the
    best match's position and yaw come from Pupil.
 """
 
+import json
+from pathlib import Path
+
 import numpy as np
-import requests
 import rerun as rr
 import rerun.blueprint as rrb
 from loguru import logger
@@ -22,30 +24,36 @@ from loguru import logger
 from telekinesis import datatypes, vitreous
 
 
+# TEMPORARY: local copies of the files, until they are uploaded to the assets server.
+DATA = (
+    Path(__file__).resolve().parents[3]
+    / "data"
+    / "pose_estimation_and_grasp_generation"
+)
+
+
 def estimate_planar_pose_using_mask_and_hu_moments_example():
-    """Finds a Centronics connector in a mixed bin by its outline."""
+    """Finds the best-matching slotted bracket in a bin by its outline."""
     # ===================== Load Data ==========================================
-    # RealSense D4xx RGB-D frame of a bin of mixed connectors. The depth
-    # image is stored in millimetres; depth_scale converts it to metres.
-    rgb_image = datatypes.Image.from_url(
-        "https://assets.telekinesis.ai/examples/v1/images/male_pin_connector_binpicking.png"
-    )
-    depth_image = datatypes.DepthImage.from_url(
-        "https://assets.telekinesis.ai/examples/v1/depth_images/male_pin_connector_binpicking.png",
-        depth_scale=0.001,
+    # RealSense RGB-D frame of a bin of slotted brackets. The depth image
+    # is stored in units of 0.1 mm; depth_scale converts it to metres.
+    rgb_image = datatypes.Image.from_path(DATA / "images/bracket_bin.png")
+    depth_image = datatypes.DepthImage.from_path(
+        DATA / "depth_images/bracket_bin.png",
+        depth_scale=0.0001,
     )
 
-    # Top-down outline of the connector, rendered from its CAD model.
-    template_mask = datatypes.SegmentationImage.from_url(
-        "https://assets.telekinesis.ai/examples/v1/images/centronics_connector_template_mask.png"
+    # Top-down outline of the bracket, rendered from its CAD model.
+    template_mask = datatypes.SegmentationImage.from_path(
+        DATA / "images/slotted_bracket_template_mask.png"
     )
 
     # ===================== Camera Calibration =================================
     # RealSense colour-camera intrinsics, [[fx, 0, cx], [0, fy, cy], [0, 0, 1]].
     intrinsic_matrix = np.array(
         [
-            [435.46856689453125, 0.0, 420.7252502441406],
-            [0.0, 434.5237731933594, 244.55136108398438],
+            [429.88900143880596, 0.0, 420.9985841812585],
+            [0.0, 429.47734451593567, 244.810290190968],
             [0.0, 0.0, 1.0],
         ]
     )
@@ -58,19 +66,16 @@ def estimate_planar_pose_using_mask_and_hu_moments_example():
     # ===================== Segment Parts ======================================
     # The saved output of a custom Iris segmentation model trained on these
     # parts: 0 = background, 1..N = parts, best score first.
-    instance_labels = datatypes.SegmentationImage.from_url(
-        "https://assets.telekinesis.ai/examples/v1/images/mixed_connectors_bin_instance_labels.png"
+    instance_labels = datatypes.SegmentationImage.from_path(
+        DATA / "images/bracket_bin_instance_labels.png"
     )
-    instances = requests.get(
-        "https://assets.telekinesis.ai/examples/v1/data/mixed_connectors_bin_instances.json",
-        timeout=30,
-    ).json()["instances"]
-    logger.info(f"Custom model: {len(instances)} parts in the bin")
+    instances = json.loads((DATA / "data/bracket_bin_instances.json").read_text())[
+        "instances"
+    ]
+    logger.info(f"Custom model: {len(instances)} brackets in the bin")
 
     # ===================== Run Skill ==========================================
-    hu_max_distance = (
-        0.2  # reject the pick if no part's outline resembles the connector
-    )
+    hu_max_distance = 0.2  # reject the pick if no part's outline resembles the bracket
     contour_min_area = 300  # px; drops small fragments
 
     pose, transform, mask, score, num_instances = (
@@ -120,9 +125,6 @@ def estimate_planar_pose_using_mask_and_hu_moments_example():
         rr.AnnotationContext(
             [(0, "background", (0, 0, 0, 0)), (1, "detection", (0, 220, 120))]
         ),
-    )
-    rr.log(
-        "/image/detection",
         rr.SegmentationImage((mask.data > 0).astype(np.uint8), opacity=0.4),
     )
     object_pose = transform.data
@@ -156,12 +158,7 @@ def estimate_planar_pose_using_mask_and_hu_moments_example():
     rr.log(
         "/scene/pose",
         rr.Transform3D(translation=object_pose[:3, 3], mat3x3=object_pose[:3, :3]),
-        rr.Arrows3D(
-            origins=np.zeros((3, 3)),
-            vectors=0.03 * np.eye(3),
-            colors=[[255, 0, 0], [0, 255, 0], [0, 0, 255]],
-            radii=0.0015,
-        ),
+        rr.TransformAxes3D(axis_length=0.03),
     )
 
 
