@@ -18,7 +18,7 @@ Before you run: start Isaac Sim with the Telekinesis extension, open
 vision_based_pick_and_place_scene.usda and press Play.
 
 Run:
-    python vision_based_pick_and_pick_isaacsim.py
+    python vision_based_pick_and_place_isaacsim.py
 """
 
 import numpy as np

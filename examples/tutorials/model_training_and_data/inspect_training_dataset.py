@@ -16,27 +16,39 @@ def parse_args() -> argparse.Namespace:
         "--dataset-dir",
         type=Path,
         required=True,
-        help="Path to the COCO dataset directory.",
+        help="Path to the COCO split directory.",
+    )
+    parser.add_argument(
+        "--include-masks",
+        action="store_true",
+        help="Decode segmentation masks.",
     )
     return parser.parse_args()
 
 
 def inspect_training_dataset(args: argparse.Namespace) -> None:
-    """Load a COCO dataset and inspect individual and batched samples."""
+    """Load a COCO dataset and inspect its metadata, one sample, and one batch."""
     # ===================== Load Dataset ===================================
     dataset = COCODataset(
         dataset_dir=args.dataset_dir,
+        include_masks=args.include_masks,
     )
 
-    # ===================== Inspect Sample =================================
-    logger.info(f"Dataset size: {len(dataset)}")
+    # ===================== Inspect Metadata ===============================
+    logger.info(f"Images: {dataset.num_images}")
+    logger.info(f"Category IDs: {dataset.category_ids}")
+    logger.info(f"Categories: {dataset.categories}")  # {category_id: category_name}
+    logger.info(f"num_classes: {dataset.num_classes}")
 
+    # ===================== Inspect Sample =================================
     image, target = dataset[0]
     logger.info("Single sample:")
-    logger.info(f"  image shape: {image}")
+    logger.info(f"  image: {tuple(image.shape)} {image.dtype}")
     logger.info(f"  boxes: {target['boxes']}")
     logger.info(f"  labels: {target['labels']}")
     logger.info(f"  image_id: {target['image_id']}")
+    if "masks" in target:
+        logger.info(f"  masks: {tuple(target['masks'].shape)}")
 
     def collate_fn(batch):
         """Group dataset samples into image and target tuples."""
@@ -53,8 +65,6 @@ def inspect_training_dataset(args: argparse.Namespace) -> None:
 
     # ===================== Inspect Batch ==================================
     images, targets = next(iter(dataloader))
-
-    logger.info("")
     logger.info("Batch:")
     logger.info(f"  images: {len(images)}")
     logger.info(f"  targets: {len(targets)}")

@@ -15,7 +15,7 @@ A babyros subscriber to the robot state moves each part with the gripper in Reru
 the moment the TCP reaches its pick pose until it reaches its place pose.
 
 Run:
-    python pick_and_place.py
+    python pick_and_place_rerun.py
 """
 
 import numpy as np
@@ -142,8 +142,8 @@ def main():
         )
 
         # =========================== Connect Gripper ================================
-        # No connect: the gripper stays virtual.
-        robot.attach_tool(tool=gripper, transform=[0, 0, 0, 0, 0, -90])
+        # No connect: the gripper stays virtual. It sits 17.5 mm out from the robot flange.
+        robot.attach_tool(tool=gripper, transform=[0.0, 0.0, 0.0175, 0, 0, 0])
 
         # =========================== Add TCP ========================================
         # The point between the fingertips, 0.21 m from the flange. From here on, Cartesian poses

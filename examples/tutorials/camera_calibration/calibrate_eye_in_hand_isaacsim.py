@@ -52,8 +52,8 @@ def main():
         # Poses around the home pose: rotations, translations and combinations.
         sampler = runtime.PerturbationSampler(
             home_poses_deg=home_pose,
-            rotation_deg=20.0,
-            translation_m=0.10,
+            rotation_deg=20.0,  # largest rotation about each axis
+            translation_m=0.10,  # largest shift along each axis
         )
         dataset_collector = runtime.DatasetCollector(robot=robot, cameras=[camera], target=target, sampler=sampler)
         # Show the annotated frames, the corner counts and the TCP poses live in Rerun.
