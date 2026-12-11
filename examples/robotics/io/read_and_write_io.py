@@ -32,7 +32,8 @@ def main(ip: str | None, prim_path: str | None) -> None:
             robot.connect(simulation_prim_path=prim_path)
 
         # ==================== Run Skill ============================================
-        # DO0 ends low: an output keeps its last level after disconnect().
+        # On real hardware, check what is wired to DO0 first: it goes high for
+        # one second. It ends low: an output keeps its last level after disconnect().
         for value in (True, False):
             robot.io.write("DO0", value)
             # Hold the level so the change shows on the pendant's I/O tab

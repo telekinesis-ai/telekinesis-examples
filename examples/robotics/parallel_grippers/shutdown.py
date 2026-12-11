@@ -8,7 +8,7 @@ Usage:
 
 Note:
     shutdown() disconnects whichever backend is connected and does nothing otherwise,
-    so it is safe offline, after a connection that failed, and when called twice.
+    so it raises no error offline, after a connection that failed, or when called twice.
 
     Experimental gripper support for Isaac Sim: OnRobot RG2, RG6; Robotiq 2F140, HandE,
     2F85 (USD-based simulation only); Schunk EGU50, PZV64. Schunk EGP and PZN+ are not

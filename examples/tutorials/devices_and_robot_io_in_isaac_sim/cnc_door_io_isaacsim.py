@@ -1,12 +1,8 @@
 """
-Telekinesis digital IO in Isaac Sim: a UR10e switches its digital output DO0, and the
-CNC machine's door slides open and closed.
+Open and close the CNC machine door in Isaac Sim by switching the UR10e's digital output DO0.
 
-The scene's Action Graph watches DO0 with an On IO Change node and drives the door's
-sliding joint: DO0 high opens the door, DO0 low closes it.
-
-Isaac Sim must be running with the Telekinesis Isaac Sim extension and the scene of this
-tutorial open.
+The scene's Action Graph opens the door when DO0 goes high and closes it when DO0 goes low.
+Isaac Sim must be running with the Telekinesis Isaac Sim extension and this tutorial's scene open.
 
 Run:
     python cnc_door_io_isaacsim.py

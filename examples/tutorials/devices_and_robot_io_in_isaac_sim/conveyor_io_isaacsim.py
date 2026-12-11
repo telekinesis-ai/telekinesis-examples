@@ -1,12 +1,8 @@
 """
-Telekinesis digital IO in Isaac Sim: a UR10e switches its digital output DO0, and the
-conveyor runs and stops.
+Run and stop the conveyor in Isaac Sim by switching the UR10e's digital output DO0.
 
-The scene's Action Graph watches DO0 with an On IO Change node and sets the belt's surface
-velocity: DO0 high runs the conveyor, DO0 low stops it.
-
-Isaac Sim must be running with the Telekinesis Isaac Sim extension and the scene of this
-tutorial open.
+The scene's Action Graph runs the conveyor when DO0 goes high and stops it when DO0 goes low.
+Isaac Sim must be running with the Telekinesis Isaac Sim extension and this tutorial's scene open.
 
 Run:
     python conveyor_io_isaacsim.py
