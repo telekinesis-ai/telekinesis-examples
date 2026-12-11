@@ -20,7 +20,7 @@ from loguru import logger
 from telekinesis import datatypes, vitreous
 
 
-def estimate_planar_pose_using_birefnet_and_pca_example():
+def estimate_planar_object_pose_using_birefnet_and_pca_example():
     """Finds the pick pose of the largest eye bolt on a conveyor."""
     # ===================== Load Data ==========================================
     # Top-down image of eye bolts and gears lying flat on a conveyor belt.
@@ -56,7 +56,7 @@ def estimate_planar_pose_using_birefnet_and_pca_example():
     selection_policy = "largest_area"  # the largest mask is a fully visible part
 
     pose, transform, mask, score, num_instances = (
-        vitreous.estimate_planar_pose_using_birefnet_and_pca(
+        vitreous.estimate_planar_object_pose_using_birefnet_and_pca(
             rgb_image=rgb_image,
             depth_image=depth_image,
             camera_calibration=camera_calibration,
@@ -73,24 +73,21 @@ def estimate_planar_pose_using_birefnet_and_pca_example():
     logger.info(f"num_instances: {num_instances.data}")
 
     # ===================== Visualization ======================================
-    rr.init("estimate_planar_pose_using_birefnet_and_pca_example", spawn=True)
+    rr.init("estimate_planar_object_pose_using_birefnet_and_pca_example", spawn=True)
     rr.send_blueprint(
         rrb.Horizontal(
-            rrb.Vertical(
-                rrb.Spatial2DView(origin="/detection", name="Detection"),
-                rrb.Spatial2DView(
-                    origin="/image", name="Image with Detection and Pose"
-                ),
+            rrb.Spatial2DView(
+                origin="/image", name="Image with Detection Mask and Pose"
             ),
             rrb.Spatial3DView(origin="/scene", name="3D Scene"),
             column_shares=[1, 2],
         )
     )
 
-    # Detection: the chosen part's mask.
-    datatypes.visualize(mask, entity_path="/detection")
+    # The scene is in the camera frame: X right, Y down, Z forward.
+    rr.log("/scene", rr.ViewCoordinates.RDF, static=True)
 
-    # Image with detection and pose: the mask in green over the image and the
+    # Image with detection mask and pose: the mask in green over the image and the
     # pose's 5 cm axes projected into the image (X red, Y green, Z blue).
     datatypes.visualize(rgb_image, entity_path="/image")
     rr.log(
@@ -129,9 +126,14 @@ def estimate_planar_pose_using_birefnet_and_pca_example():
     rr.log(
         "/scene/pose",
         rr.Transform3D(translation=object_pose[:3, 3], mat3x3=object_pose[:3, :3]),
-        rr.TransformAxes3D(axis_length=0.05),
+        rr.Arrows3D(
+            origins=np.zeros((3, 3)),
+            vectors=0.08 * np.eye(3),  # X, Y, Z axes, 8 cm
+            colors=[[255, 0, 0], [0, 255, 0], [0, 0, 255]],
+            radii=0.003,
+        ),
     )
 
 
 if __name__ == "__main__":
-    estimate_planar_pose_using_birefnet_and_pca_example()
+    estimate_planar_object_pose_using_birefnet_and_pca_example()

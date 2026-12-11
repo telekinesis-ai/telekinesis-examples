@@ -26,7 +26,7 @@ from telekinesis import datatypes, vitreous
 from telekinesis.synapse.tools.parallel_grippers import robotiq
 
 
-def estimate_grasp_pose_using_sam3_and_graspgenx_example():
+def estimate_6dof_grasp_pose_using_sam3_and_graspgenx_example():
     """Finds a collision-free grasp on a Centronics connector in a bin."""
     # ===================== Load Data ==========================================
     # RealSense D4xx RGB-D frame of a bin of mixed connectors. The depth
@@ -82,7 +82,7 @@ def estimate_grasp_pose_using_sam3_and_graspgenx_example():
     max_approach_angle_deg = 45.0  # max tilt from the camera's viewing axis
 
     grasp_pose, grasp_score, mask, detection_score, message = (
-        vitreous.estimate_grasp_pose_using_sam3_and_graspgenx(
+        vitreous.estimate_6dof_grasp_pose_using_sam3_and_graspgenx(
             rgb_image=rgb_image,
             depth_image=depth_image,
             camera_calibration=camera_calibration,
@@ -112,26 +112,19 @@ def estimate_grasp_pose_using_sam3_and_graspgenx_example():
     found = len(grasp_pose.data) > 0
 
     # ===================== Visualization ======================================
-    rr.init("estimate_grasp_pose_using_sam3_and_graspgenx_example", spawn=True)
+    rr.init("estimate_6dof_grasp_pose_using_sam3_and_graspgenx_example", spawn=True)
     rr.send_blueprint(
         rrb.Horizontal(
-            rrb.Vertical(
-                rrb.Spatial2DView(origin="/detection", name="Detection"),
-                rrb.Spatial2DView(
-                    origin="/image", name="Image with Detection and Pose"
-                ),
-            ),
+            rrb.Spatial2DView(origin="/image", name="Image with Detection Mask"),
             rrb.Spatial3DView(origin="/scene", name="3D Scene"),
             column_shares=[1, 2],
         )
     )
 
-    # Detection: the SAM3 mask of the chosen part.
-    datatypes.visualize(mask, entity_path="/detection")
+    # The scene is in the camera frame: X right, Y down, Z forward.
+    rr.log("/scene", rr.ViewCoordinates.RDF, static=True)
 
-    # Image with detection and pose: the mask in green over the image and,
-    # with a grasp, its 5 cm axes projected into the image (X red, Y green,
-    # Z blue).
+    # Image with detection mask: the mask in green over the image.
     datatypes.visualize(rgb_image, entity_path="/image")
     rr.log(
         "/image/detection",
@@ -140,22 +133,9 @@ def estimate_grasp_pose_using_sam3_and_graspgenx_example():
         ),
         rr.SegmentationImage((mask.data > 0).astype(np.uint8), opacity=0.4),
     )
-    if found:
-        pose = grasp_pose.data[0]
-        points = pose[:3, 3] + np.vstack([np.zeros(3), 0.05 * pose[:3, :3].T])
-        pixels = (points @ intrinsic_matrix.T)[:, :2] / points[:, 2:]
-        rr.log(
-            "/image/pose",
-            rr.Arrows2D(
-                origins=[pixels[0]] * 3,
-                vectors=pixels[1:] - pixels[0],
-                colors=[[255, 0, 0], [0, 255, 0], [0, 0, 255]],
-                radii=2,
-            ),
-        )
 
     # 3D scene: the coloured point cloud in the camera frame and, with a
-    # grasp, its 5 cm axes and the open gripper placed at it. The skill keeps the
+    # grasp, its 8 cm axes (X red, Y green, Z blue) and the open gripper placed at it. The skill keeps the
     # valid pixels in pixel order, so the same pixels give the colours.
     point_cloud = vitreous.convert_depth_image_to_point_cloud(
         depth_image=depth_image,
@@ -170,10 +150,16 @@ def estimate_grasp_pose_using_sam3_and_graspgenx_example():
         entity_path="/scene/point_cloud",
     )
     if found:
+        pose = grasp_pose.data[0]
         rr.log(
             "/scene/grasp_pose",
             rr.Transform3D(translation=pose[:3, 3], mat3x3=pose[:3, :3]),
-            rr.TransformAxes3D(axis_length=0.05),
+            rr.Arrows3D(
+                origins=np.zeros((3, 3)),
+                vectors=0.08 * np.eye(3),  # X, Y, Z axes, 8 cm
+                colors=[[255, 0, 0], [0, 255, 0], [0, 0, 255]],
+                radii=0.003,
+            ),
         )
         rr.log(
             "/scene/gripper",
@@ -183,4 +169,4 @@ def estimate_grasp_pose_using_sam3_and_graspgenx_example():
 
 
 if __name__ == "__main__":
-    estimate_grasp_pose_using_sam3_and_graspgenx_example()
+    estimate_6dof_grasp_pose_using_sam3_and_graspgenx_example()
