@@ -28,3 +28,5 @@ output/
 
 # Candidate replacement example data (upload to CDN, do not commit)
 new_data/
+
+data/

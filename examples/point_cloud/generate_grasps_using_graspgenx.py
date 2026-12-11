@@ -51,14 +51,18 @@ def load_object_point_cloud() -> datatypes.PointCloud:
         ],
         dtype=np.float64,
     )
-    valid = (mask > 0) & np.isfinite(depth) & (depth > 0)
-    rows, cols = np.nonzero(valid)
-    if not len(rows):
+    # The masked pixels with valid depth, as 3D points in the camera frame.
+    point_cloud = vitreous.convert_depth_image_to_point_cloud(
+        depth_image=depth,
+        intrinsic_matrix=intrinsic_matrix,
+        mask=mask,
+    )
+    if len(point_cloud.positions) == 0:
         raise ValueError("The object mask contains no valid depth pixels.")
-    pixels = np.column_stack((cols, rows, np.ones(len(rows))))
-    positions = (pixels @ np.linalg.inv(intrinsic_matrix).T) * depth[valid, None]
+    # The skill keeps pixels in pixel order, so the same pixels give the colours.
+    valid = (mask > 0) & np.isfinite(depth) & (depth > 0)
     return datatypes.PointCloud(
-        positions=positions.astype(np.float32),
+        positions=point_cloud.positions.astype(np.float32),
         colors=rgb[valid],
     )
 
