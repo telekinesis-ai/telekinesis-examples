@@ -1,4 +1,9 @@
-"""Train RF-DETR from a YAML run file."""
+"""
+Telekinesis custom detector: train an RF-DETR model from a YAML run file.
+
+Run:
+    python train_rfdetr.py --config rfdetr.yaml
+"""
 
 import argparse
 from pathlib import Path
@@ -28,7 +33,7 @@ def main() -> None:
     config = load_config(args.config, args.overrides)
     data_cfg, trainer_cfg = config["data"], config["trainer"]
 
-    # ===================== Build Model =====================================
+    # =========================== Build Model ====================================
     # num_classes is read from the training split.
     dataset_dir = Path(data_cfg["dataset_dir"]).expanduser().resolve()
     metadata_dir = dataset_dir / "train" if (dataset_dir / "train").is_dir() else dataset_dir
@@ -36,7 +41,7 @@ def main() -> None:
         config["model"], config["optimization"], dataset=COCODataset(metadata_dir)
     )
 
-    # ===================== Prepare Dataset =================================
+    # =========================== Prepare Dataset ================================
     training_dataset, validation_dataset = prepare_coco_datasets(
         dataset_dir=dataset_dir,
         validation_split=data_cfg.get("validation_split", 0.0),
@@ -46,14 +51,14 @@ def main() -> None:
         include_masks=model.requires_masks,
     )
 
-    # ===================== Build Trainer ===================================
+    # =========================== Build Trainer ==================================
     trainer_config = TrainerConfig.from_dict(trainer_cfg)
     trainer = Trainer.from_config(
         model, training_dataset, trainer_config, validation_dataset=validation_dataset
     )
     logger.info(f"Training RF-DETR on {len(training_dataset)} images using {trainer.device}")
 
-    # ===================== Run Training ====================================
+    # =========================== Run Training ===================================
     trainer.train(resume_from=trainer_config.resume_from)
 
 

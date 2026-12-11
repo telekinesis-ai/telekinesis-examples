@@ -9,7 +9,7 @@ Usage:
 
 Note:
     shutdown() disconnects whichever backend is connected and does nothing otherwise,
-    so it is safe offline, after a connection that failed, and when called twice.
+    so it raises no error offline, after a connection that failed, or when called twice.
 """
 
 import argparse

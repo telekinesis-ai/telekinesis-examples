@@ -8,7 +8,7 @@ Usage:
 
 Note:
     shutdown() disconnects the gun if it is connected and does nothing otherwise, so it
-    is safe after a connection that failed and when called twice.
+    raises no error after a connection that failed or when called twice.
 """
 
 import argparse

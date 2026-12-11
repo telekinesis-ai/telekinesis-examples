@@ -1,5 +1,6 @@
 """
-Triggers a protective stop on the controller, immediately halting all motion.
+Requests a protective stop from the controller. The controller decelerates the robot
+according to its own stop behavior.
 
 Supports Universal Robots (UR).
 
