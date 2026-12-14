@@ -31,7 +31,7 @@ Note: the visualization examples spawn a Rerun viewer window and block until
 it is closed.
 
 Note: Experimental gripper support for Isaac Sim: OnRobot RG2, RG6; Robotiq 2F140, HandE,
-2F85 (USD-based simulation only); Schunk EGU50, PZV64. Schunk EGP and PZN+
+2F85 (USD-based simulation only); Schunk EGU50, EGU60, PZV64. Schunk EGP and PZN+
 are not currently working.
 
 Usage:
