@@ -57,7 +57,7 @@ def main(ip: str | None, prim_path: str | None) -> None:
         logger.info(f"Active TCP after changing active TCP again: {robot.active_tcp}"
                     f" \nActive TCP transform: {robot.get_active_tcp_transform()}"
                     f" \n TCP pose: {robot.get_cartesian_pose()}")
-    except (ConnectionError, OSError) as e:
+    except RuntimeError as e:
         logger.error(f"Error occurred: {e}")
     finally:
         robot.disconnect()

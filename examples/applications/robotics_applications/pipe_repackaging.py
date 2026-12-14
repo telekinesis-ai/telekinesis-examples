@@ -322,7 +322,7 @@ def main() -> None:
         try:
             if robot_connected:
                 logger.warning("Attempting to stop any ongoing robot motion.")
-                robot.stop_cartesian_motion(stopping_speed=0.5)
+                robot.stop_cartesian_motion(deceleration=0.5)
         except Exception as stop_err:
             logger.error(f"Failed to stop robot motion cleanly: {stop_err}")
         raise

@@ -4,7 +4,7 @@ Reads the Epson controller's servo power mode, then switches it to low power.
 Supports Epson.
 
 Usage:
-    python get_and_set_power_mode.py [--ip <ROBOT_IP>]
+    python get_and_set_power_mode.py --ip <ROBOT_IP>
 """
 
 import argparse
@@ -14,7 +14,7 @@ from loguru import logger
 from telekinesis.synapse.robots.manipulators import epson
 
 
-def main(ip: str | None) -> None:
+def main(ip: str) -> None:
     """Read the Epson power mode and set it to low power."""
 
     #===================== Create Robot ==========================================
@@ -22,8 +22,7 @@ def main(ip: str | None) -> None:
 
     try:
         #===================== Connect Robot ==========================================
-        if ip:
-            robot.connect(ip=ip)
+        robot.connect(ip=ip)
 
         # ==================== Run Skill ============================================
         logger.info(f"Current power mode: {robot.power_mode}")
@@ -41,7 +40,7 @@ def main(ip: str | None) -> None:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Read and set the Epson power mode Synapse example")
-    parser.add_argument("--ip", type=str, default=None,
+    parser.add_argument("--ip", type=str, required=True,
                          help="Epson controller IP address for real hardware, e.g. 192.168.0.1")
     args = parser.parse_args()
 

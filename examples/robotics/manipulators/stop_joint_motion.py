@@ -1,7 +1,7 @@
 """
 Commands an asynchronous joint move and interrupts it mid-trajectory with stop_joint_motion.
 
-Supports Universal Robots (UR), Dobot, and Isaac Sim.
+Supports Universal Robots (UR), Dobot, virtual, and Isaac Sim.
 
 Usage:
     python stop_joint_motion.py [--ip <ROBOT_IP>] [--prim_path <PRIM_PATH>]
@@ -49,8 +49,9 @@ def main(ip: str | None, prim_path: str | None) -> None:
 
         # Let the move run briefly, then interrupt it
         time.sleep(0.3)
-        robot.stop_joint_motion(stopping_speed=30)
-        logger.info("Stopped joint motion.")
+        robot.stop_joint_motion(deceleration=80)
+        logger.info(f"Stopped at joint positions [deg]: {robot.get_joint_positions()}"
+                    f" \nTarget joint positions [deg]: {target_joint_positions}")
     except (ConnectionError, OSError) as e:
         logger.error(f"Error occurred: {e}")
     finally:

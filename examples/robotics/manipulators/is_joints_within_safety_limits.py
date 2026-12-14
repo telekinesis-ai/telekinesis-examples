@@ -4,7 +4,7 @@ Checks joint limits, safety plane limits, and TCP orientation deviation limits f
 Supports Universal Robots (UR).
 
 Usage:
-    python is_joints_within_safety_limits.py [--ip <ROBOT_IP>]
+    python is_joints_within_safety_limits.py --ip <ROBOT_IP>
 """
 
 import argparse
@@ -14,7 +14,7 @@ from loguru import logger
 from telekinesis.synapse.robots.manipulators import universal_robots
 
 
-def main(ip: str | None) -> None:
+def main(ip: str) -> None:
     """Check the robot's current joint configuration against the controller's safety limits."""
 
     #===================== Create Robot ==========================================
@@ -22,8 +22,7 @@ def main(ip: str | None) -> None:
 
     try:
         #===================== Connect Robot ==========================================
-        if ip:
-            robot.connect(ip=ip)
+        robot.connect(ip=ip)
 
         # ==================== Run Skill ============================================
         current_joint_positions = robot.get_joint_positions()
@@ -40,7 +39,7 @@ def main(ip: str | None) -> None:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Check joint configuration against safety limits Synapse example")
-    parser.add_argument("--ip", type=str, default=None,
+    parser.add_argument("--ip", type=str, required=True,
                          help="UR robot IP address for real hardware, e.g. 192.168.1.100")
     args = parser.parse_args()
 

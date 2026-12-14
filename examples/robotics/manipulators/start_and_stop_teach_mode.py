@@ -4,7 +4,7 @@ Enters teach mode, captures TCP poses on each Enter press, and exits on Ctrl-C.
 Supports Universal Robots (UR).
 
 Usage:
-    python start_and_stop_teach_mode.py [--ip <ROBOT_IP>]
+    python start_and_stop_teach_mode.py --ip <ROBOT_IP>
 """
 
 import argparse
@@ -25,8 +25,7 @@ def main(ip: str) -> None:
 
     try:
         #===================== Connect Robot ==========================================
-        if ip:
-            robot.connect(ip=ip)
+        robot.connect(ip=ip)
 
         # ==================== Run Skill ============================================
         # Enter teach mode (zero-gravity back-drive, all axes free)
@@ -56,7 +55,7 @@ def main(ip: str) -> None:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Teach mode with manual TCP waypoint capture")
-    parser.add_argument("--ip", type=str, default=None,
+    parser.add_argument("--ip", type=str, required=True,
                          help="UR robot IP address for real hardware, e.g. 192.168.1.100")
     args = parser.parse_args()
 

@@ -4,7 +4,7 @@ Commands a circular-arc move from the current TCP pose to an offset target pose 
 Supports Universal Robots (UR).
 
 Usage:
-    python servo_circular.py [--ip <ROBOT_IP>]
+    python servo_circular.py --ip <ROBOT_IP>
 """
 
 import argparse
@@ -27,8 +27,7 @@ def main(ip: str) -> None:
 
     try:
         #===================== Connect Robot ==========================================
-        if ip:
-            robot.connect(ip=ip)
+        robot.connect(ip=ip)
 
         #===================== Prepare Target ==========================================
         # Target pose: 2 cm out in Y and 2 cm down in Z from the current pose.
@@ -66,7 +65,7 @@ def main(ip: str) -> None:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="UR10e servo_circular example")
-    parser.add_argument("--ip", type=str, default=None,
+    parser.add_argument("--ip", type=str, required=True,
                          help="UR robot IP address for real hardware, e.g. 192.168.1.100")
     args = parser.parse_args()
 

@@ -4,7 +4,7 @@ Logs whether a PolyScope program is currently running on the controller.
 Supports Universal Robots (UR).
 
 Usage:
-    python is_program_running_on_controller.py [--ip <ROBOT_IP>]
+    python is_program_running_on_controller.py --ip <ROBOT_IP>
 """
 
 import argparse
@@ -14,7 +14,7 @@ from loguru import logger
 from telekinesis.synapse.robots.manipulators import universal_robots
 
 
-def main(ip: str | None) -> None:
+def main(ip: str) -> None:
     """Log whether a PolyScope program is currently running."""
 
     #===================== Create Robot ==========================================
@@ -22,8 +22,7 @@ def main(ip: str | None) -> None:
 
     try:
         #===================== Connect Robot ==========================================
-        if ip:
-            robot.connect(ip=ip)
+        robot.connect(ip=ip)
 
         # ==================== Run Skill ============================================
         logger.success(f"is_program_running_on_controller: {robot.is_program_running_on_controller()}")
@@ -36,7 +35,7 @@ def main(ip: str | None) -> None:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Check controller program status Synapse example")
-    parser.add_argument("--ip", type=str, default=None,
+    parser.add_argument("--ip", type=str, required=True,
                          help="UR robot IP address for real hardware, e.g. 192.168.1.100")
     args = parser.parse_args()
 

@@ -1,0 +1,224 @@
+# Bin picking: copies of one part dropped into a worn plastic bin on a black
+# anodized table, among unlabeled distractors, under changing indoor light.
+
+# ===================== Name the Dataset =====================================
+dataset:
+  name: my_part_preview          # Replace with your dataset name
+  num_images: 5                  # Keep small until the images look right, but at least 5
+  shard:
+    size: 100
+  writer:
+    dataset_format: coco
+
+# ===================== Match the Camera =====================================
+camera:
+  image_width: 848               # Replace with your camera's image width
+  image_height: 480              # Replace with your camera's image height
+  intrinsics: [435.46856689453125, 434.5237731933594, 420.7252502441406, 244.55136108398438]  # Replace with your camera's [fx, fy, cx, cy]
+
+models:
+  # ===================== Add the Part =======================================
+  - model_name: MO-GR-011-0090   # Replace with your part's label
+    model_path: https://assets.telekinesis.ai/usd/props/vention_parts/MO-GR-011-0090.usd  # Replace with your part's model file
+    groups: [part]
+    active_in_simulation: true
+    material_preprocessing: preserve
+
+  # ===================== Place the Bin and the Table ========================
+  - model_name: plastic_bin_3
+    model_path: models/environment/bins/plastic_bin_3.glb
+    groups: [container]
+    category_name: distractor
+    collision_shape: MESH
+    location: [0.25503, 0.44173, 0.0]  # Replace with your bin's position
+
+  - model_name: table
+    model_path: https://assets.telekinesis.ai/usd/props/tables/vention_table.usd
+    groups: [environment]
+    category_name: distractor
+    collision_shape: MESH
+    material_preprocessing: preserve
+    location: [0.49, 0.221, -0.462]    # Replace with your table's position
+
+  # ===================== Add the Distractors ================================
+  - model_name: gearwheel_1
+    model_path: models/parts/mechanical_parts/gearwheels/gearwheel_1.glb
+    groups: [distractor]
+    category_name: distractor
+    active_in_simulation: true
+
+  - model_name: gearwheel_2
+    model_path: models/parts/mechanical_parts/gearwheels/gearwheel_2.glb
+    groups: [distractor]
+    category_name: distractor
+    active_in_simulation: true
+
+  - model_name: gearwheel_3
+    model_path: models/parts/mechanical_parts/gearwheels/gearwheel_3.glb
+    groups: [distractor]
+    category_name: distractor
+    active_in_simulation: true
+
+  - model_name: pipe_1
+    model_path: models/parts/mechanical_parts/pipes/pipe_1.glb
+    groups: [distractor]
+    category_name: distractor
+    active_in_simulation: true
+
+  - model_name: pipe_fixture_1
+    model_path: models/parts/mechanical_parts/pipes/pipe_fixture_1.glb
+    groups: [distractor]
+    category_name: distractor
+    active_in_simulation: true
+
+  - model_name: pipe_fixture_2
+    model_path: models/parts/mechanical_parts/pipes/pipe_fixture_2.glb
+    groups: [distractor]
+    category_name: distractor
+    active_in_simulation: true
+
+  - model_name: black_cable_gland
+    model_path: models/parts/production_parts/black_cable_gland.glb
+    groups: [distractor]
+    category_name: distractor
+    active_in_simulation: true
+    material_preprocessing: preserve
+
+  - model_name: multi_pin_circular_connector
+    model_path: models/parts/production_parts/multi_pin_circular_connector.glb
+    groups: [distractor]
+    category_name: distractor
+    active_in_simulation: true
+    material_preprocessing: preserve
+
+# ===================== Fill the Bin =========================================
+physics:
+  active: true
+
+pose_sampling:
+  min_height: 0.03
+  max_height: 0.12
+
+randomizers:
+  instance:
+    part:
+      counts:
+        MO-GR-011-0090: [1, 15]  # Replace with your part's label; parts per image
+    container:
+      counts:
+        plastic_bin_3: [1, 1]
+    environment:
+      counts:
+        table: [1, 1]
+    distractor:
+      counts:
+        gearwheel_1: [0, 2]
+        gearwheel_2: [0, 2]
+        gearwheel_3: [0, 2]
+        pipe_1: [0, 2]
+        pipe_fixture_1: [0, 2]
+        pipe_fixture_2: [0, 2]
+        black_cable_gland: [0, 2]
+        multi_pin_circular_connector: [0, 2]
+      min_num_total_models: 3
+      max_num_total_models: 8
+
+  # ===================== Aim the Camera =====================================
+  camera_pose:
+    params:
+      point_of_interst: [0.33503, 0.42783, -0.04]  # Replace with the center of your bin
+      volume_center: [0.33503, 0.42783, -0.04]     # Replace with the center of your bin
+      volume_size: [0.06, 0.06, 0.15]
+      distance_range: [0.35, 0.65]                 # Replace with your camera's working distance
+
+  # ===================== Vary the Materials =================================
+  material:
+    part:
+      target_models: [MO-GR-011-0090]  # Replace with your part's label
+      material_slots:
+        0:                       # Replace with your part's slots: the engraved logo
+          - preset: metal
+            color_sampling: segment
+            parameters:
+              base_color:
+                - [0.6, 0.6, 0.61, 1.0]
+                - [0.85, 0.85, 0.86, 1.0]
+              roughness: [0.15, 0.35]
+        1:                       # The black anodized body
+          - preset: metal
+            color_sampling: segment
+            surface_imperfections: true
+            wear:
+              edge_wear: [0.1, 0.3]
+              edge_color: [0.55, 0.55, 0.57]
+            parameters:
+              base_color:
+                - [0.003, 0.003, 0.004, 1.0]
+                - [0.012, 0.012, 0.014, 1.0]
+              roughness: [0.25, 0.5]
+
+    bin:
+      target_models: [plastic_bin_3]
+      mode: model
+      materials:
+        - preset: plastic
+          color_sampling: segment
+          surface_imperfections: true
+          wear:
+            dust: [0.2, 0.5]
+            edge_wear: [0.3, 0.6]
+            scratches: [0.1, 0.4]
+          parameters:
+            base_color:
+              - [0.02, 0.04, 0.08, 1.0]
+              - [0.08, 0.1, 0.15, 1.0]
+            roughness: [0.35, 0.6]
+
+    table:
+      target_models: [table]
+      mode: model
+      materials:
+        - preset: metal
+          color_sampling: segment
+          surface_imperfections: true
+          parameters:
+            base_color:
+              - [0.003, 0.003, 0.004, 1.0]
+              - [0.012, 0.012, 0.014, 1.0]
+            roughness: [0.2, 0.4]
+
+    distractors:
+      target_models: [gearwheel_1, gearwheel_2, gearwheel_3, pipe_1, pipe_fixture_1, pipe_fixture_2]
+      groups: [metal]
+
+  # ===================== Vary the Lighting ==================================
+  background:
+    groups: [indoor/industrial, indoor/misc, indoor/studio]
+
+  light:
+    ceiling:
+      properties:
+        power: { min: 10.0, max: 40.0 }
+        color: { min: [0.95, 0.9, 0.8], max: [1.0, 0.97, 1.0] }
+        shape: [RECTANGLE]
+        size: { min: 1.0, max: 1.5 }
+        size_y: { min: 0.05, max: 0.1 }
+
+  light_pose:
+    ceiling:
+      sampler: shell_sampler
+      params:
+        center: [plastic_bin_]
+        radius_min: 1.5
+        radius_max: 2.5
+        elevation_min: 55.0
+        elevation_max: 89.0
+
+renderer:
+  samples: 128
+  background_strength: [0.4, 1.6]
+  background_rotation: [-180, 180]
+
+lights:
+  - light_name: ceiling
+    light_type: AREA

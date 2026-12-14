@@ -27,6 +27,7 @@ _GRIPPERS = {
     "rg6":     onrobot.OnRobotRG6,
     "rg2":     onrobot.OnRobotRG2,
     "egu50":   schunk.SchunkEGU50,
+    "egu60":   schunk.SchunkEGU60,
     "egp":     schunk.SchunkEGP,
     "pznplus": schunk.SchunkPZNPlus,
     "pzv64":   schunk.SchunkPZV64,

@@ -1,0 +1,40 @@
+model:
+  family: rfdetr
+  variant: seg-medium        # nano | small | medium | base | large | seg-nano | seg-small | seg-medium | seg-large
+  pretrained: true
+  resolution: null           # null = the variant's default
+  encoder_learning_rate: 1.5e-4
+  vit_layer_decay: 0.8
+  component_decay: 0.7
+  learning_rate_drop_epochs: 100
+  use_ema: true
+  ema_decay: 0.993
+  ema_tau: 100.0
+  max_detections: 500
+  augmentation: rfdetr_extra # preset name, or a list of {name: ..., ...} specs
+
+optimization:
+  optimizer: adamw
+  learning_rate: 1.0e-4
+  weight_decay: 1.0e-4
+  scheduler: step
+  scheduler_interval: step
+
+data:
+  dataset_dir: path/to/dataset_coco  # Replace with your dataset root, which contains train/ and valid/ (or val/)
+  validation_split: 0.2          # used only when the dataset has no validation split
+
+trainer:
+  output_dir: results/rfdetr_seg_medium
+  run_name: rfdetr_seg_medium
+  epochs: 100
+  batch_size: 8
+  gradient_accumulation_steps: 4
+  num_workers: 2
+  precision: auto            # auto | fp32 | fp16 | bf16
+  evaluation_interval: 5
+  checkpoint_interval: 50
+  seed: 42
+  device: null               # null = cuda when available
+  resume_from: null
+  tensorboard: true

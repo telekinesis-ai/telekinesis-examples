@@ -1,5 +1,5 @@
 """
-Override the default joint configuration used as the offline commanded state.
+Store a new default joint configuration and drive the robot to it.
 
 Supports Universal Robots (UR), Epson, and virtual.
 
@@ -23,15 +23,17 @@ def main():
     logger.info(f"Default joint configuration [deg]: {robot.default_joint_configuration}")
 
     # Set a new default joint configuration [deg]
-    new_default = [0.0, -90.0, -90.0, 0.0, 90.0, 0.0]
+    new_default = [0.0, -90.0, 90.0, -90.0, -90.0, 0.0]
     robot.set_default_joint_configuration(q=new_default)
     logger.success(f"Updated default joint configuration [deg]: {robot.default_joint_configuration}")
 
     # ==================== Visualization (Optional) =============================
-    # set_default_joint_configuration() only changes the IK seed, not the
-    # commanded state — drive the robot there to see the change reflected.
-    robot.set_joint_positions(joint_positions=new_default)
+    # set_default_joint_configuration() only stores the value and does not move
+    # the robot - drive the robot there to see the change reflected.
+    robot.set_joint_positions(joint_positions=robot.default_joint_configuration)
     robot.visualize_rerun(live=False)
+
+    robot.shutdown()
 
 
 if __name__ == "__main__":

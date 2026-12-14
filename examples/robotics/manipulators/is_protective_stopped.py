@@ -4,7 +4,7 @@ Logs whether the robot is currently in a protective stop state.
 Supports Universal Robots (UR).
 
 Usage:
-    python is_protective_stopped.py [--ip <ROBOT_IP>]
+    python is_protective_stopped.py --ip <ROBOT_IP>
 """
 
 import argparse
@@ -22,8 +22,7 @@ def main(ip: str) -> None:
 
     try:
         #===================== Connect Robot ==========================================
-        if ip:
-            robot.connect(ip=ip)
+        robot.connect(ip=ip)
 
         # ==================== Run Skill ============================================
         logger.success(f"is_protective_stopped: {robot.is_protective_stopped()}")
@@ -36,7 +35,7 @@ def main(ip: str) -> None:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Check protective stop status Synapse example")
-    parser.add_argument("--ip", type=str, default=None,
+    parser.add_argument("--ip", type=str, required=True,
                          help="UR robot IP address for real hardware, e.g. 192.168.1.100")
     args = parser.parse_args()
 
