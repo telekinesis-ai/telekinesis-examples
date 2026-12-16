@@ -77,6 +77,17 @@ python examples/robotics/manipulators/set_joint_positions.py                    
 python examples/sensors/webcam/capture_image_example.py                         # Medulla (webcam)
 ```
 
+- Communication
+```bash
+python examples/tutorials/babyros/writing_a_publisher_and_subscriber/publisher.py    # BabyROS
+```
+
+- Reinforcement Learning
+```bash
+cd examples/tutorials/reinforcement_learning/train_a_policy_in_gymnasium
+python train_gymnasium.py config.yaml                                           # RLBotics
+```
+
 
 
 ## Join The Telekinesis Community
