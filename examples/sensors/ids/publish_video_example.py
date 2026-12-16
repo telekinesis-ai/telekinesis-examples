@@ -1,66 +1,51 @@
 """
-A simple example demonstraing how to use the IDS camera with BabyROS to stream
-live video.
+Stream live video from an IDS camera over BabyROS.
 
-Please first start the camera loop in examples/ids_example/camera_loop.py
-before running this example. It will instantiate the IDS camera class, connect
-to the camera and enter a loop to keep the instance alive and responsive to
-requests from this script.
+Start camera_loop.py in another terminal first. It connects to the camera and stays
+running to answer the requests from this script.
 
-Please run this example from a terminal to avoid issues with rerun's spawn mode.
+Run from a terminal to avoid issues with Rerun's spawn mode.
 """
-
 import time
 
 from loguru import logger
 import rerun as rr
-import numpy as np
 
 from babyros import node
+from telekinesis import datatypes
 
 
-def log_video(data: np.ndarray) -> None:
-    """
-    Log video frames to the rerun viewer.
-    """
-    rr.log(
-        "Contionous_Image_Capture",
-        rr.EncodedImage(contents=data, media_type="image/jpeg"),
-    )
+def log_video(image: datatypes.Image) -> None:
+    """Log one video frame to the Rerun viewer."""
+    rr.log("Continuous_Image_Capture", rr.Image(image.to_numpy(copy=False)))
 
 
 def main():
     rr.init("IDS_Example", spawn=True)
 
     name = "my_ids_camera"
+    base_topic = f"medulla/camera/IDSU336L0CX/{name}"
 
-    base_topic = f"medulla/v1/camera/ids/IDS/{name}"
-
-    start_video_stream_publisher = node.Publisher(
-        topic=f"{base_topic}/start_video_stream"
-    )
-
-    stop_video_stream_publisher = node.Publisher(
-        topic=f"{base_topic}/stop_video_stream"
-    )
-
-    video_subscriber = node.Subscriber(
-        topic=f"{base_topic}/video",
-        callback=log_video,
-    )
+    stream_client = node.Client(topic=f"{base_topic}/stream_control")
+    video_subscriber = node.Subscriber(topic=f"{base_topic}/stream/image", callback=log_video)
 
     try:
-        start_video_stream_publisher.publish(data={})
+        stream_client.request(
+            data={
+                "stream_type": datatypes.String("image"),
+                "stream_command": datatypes.String("start"),
+            }
+        )
         time.sleep(10)
-        stop_video_stream_publisher.publish(data={})
+        stream_client.request(data={"stream_command": datatypes.String("stop")})
     except KeyboardInterrupt:
         logger.info("Shutting down.")
     finally:
-        start_video_stream_publisher.delete()
-        stop_video_stream_publisher.delete()
+        rr.disconnect()
+        stream_client.delete()
         video_subscriber.delete()
         node.SessionManager.delete()
-        logger.info("Completed clenup.")
+        logger.info("Completed cleanup.")
 
 
 if __name__ == "__main__":

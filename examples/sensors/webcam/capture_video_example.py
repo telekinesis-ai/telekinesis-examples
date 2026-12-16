@@ -1,10 +1,8 @@
 """
-A simple example demonstraing how to connect to a webcam camera, stream a video
-and disconnect from the camera when finished.
+Stream live color video from a webcam, logging each frame to Rerun.
 
-Please run this example from a terminal to avoid issues with rerun's spawn mode.
+Run from a terminal to avoid issues with Rerun's spawn mode.
 """
-
 import time
 from loguru import logger
 
@@ -14,20 +12,19 @@ from telekinesis.medulla.cameras import webcam
 
 
 def main():
-    camera = webcam.Webcam(name="my_webcam")
+    camera = webcam.Webcam(name="my_webcam_camera")
     try:
-        rr.init("IDS_Example", spawn=True)
+        rr.init("Webcam_Example", spawn=True)
         camera.connect(camera_id=0)
 
         end_time = time.time() + 10
         while time.time() < end_time:
             image = camera.capture_image()
-            rr.log("Contionous_Image_Capture", rr.Image(image.to_numpy()))
+            rr.log("Continuous_Image_Capture", rr.Image(image.to_numpy()))
     except Exception as e:
-        logger.error(
-            f"Unable to stream video.Caught exception: {type(e).__name__}: {e}"
-        )
+        logger.error(f"Unable to stream video. {type(e).__name__}: {e}")
     finally:
+        rr.disconnect()
         camera.disconnect()
 
 

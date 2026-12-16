@@ -1,19 +1,11 @@
 """
-Advanced example demonstraing how to use the IDS camera with BabyROS to capture
-single image and stream a live video.
+Capture a single image and stream live video over BabyROS via a client helper.
 
-The IDS class defined in this script is a helper class for communicating with
-the camera. It uses BabyROS clients and publishers to send requests.
+Start camera_loop.py in another terminal first. It connects to the camera and stays
+running to answer the requests from this script.
 
-Please first start the camera loop in examples/ids_example/camera_loop.py
-before running this example. It will instantiate the IDS camera class, connect
-to the camera and enter a loop to keep the instance alive and responsive to
-requests from this script.
-
-Please run this example from a terminal to avoid issues with rerun's spawn mode.
+Run from a terminal to avoid issues with Rerun's spawn mode.
 """
-
-from typing import Any
 import time
 
 from loguru import logger
@@ -21,146 +13,67 @@ import rerun as rr
 import numpy as np
 
 from babyros import node
+from telekinesis import datatypes
 
 
-class IDS:
-    """
-    Helper class for communicating with the IDS camera over BabyROS.
-    """
+class IDSClient:
+    """Helper class for communicating with the IDS camera over BabyROS."""
 
-    def __init__(self, name: str, serial_number: str) -> None:
+    def __init__(self, name: str) -> None:
+        """
+        Create the clients for the camera's capture and stream_control servers.
+
+        Args:
+            name (str): Name of the camera, the same as in camera_loop.py.
+        """
         self._name = name
-        self._serial_number = serial_number
-        self._base_topic = "medulla/v1/camera/ids/IDS/" + self._name
-        self._connection_client = node.Client(
-            topic=self._base_topic + "/connect"
-        )
+        self._base_topic = f"medulla/camera/IDSU336L0CX/{self._name}"
 
         self._capture_client = node.Client(topic=f"{self._base_topic}/capture")
-
-        self._parameter_client = node.Client(
-            topic=f"{self._base_topic}/parameter"
-        )
-
-        self._start_video_stream_publisher = node.Publisher(
-            topic=f"{self._base_topic}/start_video_stream"
-        )
-
-        self._stop_video_stream_publisher = node.Publisher(
-            topic=f"{self._base_topic}/stop_video_stream"
-        )
-
-    def connect(self) -> dict:
-        """
-        Send a request to the server to connect to the camera.
-
-        Returns:
-            Server response dict with a 'status' key.
-        """
-        logger.info("Sending request to connect")
-        response = self._connection_client.request(data={"connect": True})
-        logger.info(f"Response from connect request: {response}")
-        return response
-
-    def disconnect(self) -> dict:
-        """
-        Send a request to the server to disconnect from the camera.
-
-        Returns:
-            Server response dict with a 'status' key.
-        """
-        logger.info("Sending request to disconnect")
-        response = self._connection_client.request(data={"connect": False})
-        logger.info(f"Response from disconnect request: {response}")
-        return response
+        self._stream_client = node.Client(topic=f"{self._base_topic}/stream_control")
 
     def capture(self) -> np.ndarray:
         """
-        Capture a single image from the camera server.
+        Ask the camera server to capture a single image.
 
         Returns:
-            The captured frame as a NumPy array.
+            np.ndarray: The captured image.
 
         Raises:
-            RuntimeError: If the server returns no image.
+            IndexError: If the camera server does not answer or reports an error.
         """
-        image = self._capture_client.request()
-
-        if isinstance(image, list) and len(image) > 0:
-            image = image[0]
-
-        if image is None:
-            raise RuntimeError("No image received from camera server.")
-
-        return np.array(image)
-
-    def start_video_stream(self) -> None:
-        """
-        Send a trigger to the server to start capturing and publishing video
-        frames.
-        """
-        self._start_video_stream_publisher.publish(data={})
-
-    def stop_video_stream(self) -> None:
-        """
-        Send a trigger to the server to stop capturing and publishing video frames.
-        """
-        self._stop_video_stream_publisher.publish(data={})
-
-    def get_parameter(self, name: str) -> Any:
-        """
-        Get the value of a camera parameter.
-        """
-        logger.info("Sending request to connect")
-        response = self._parameter_client.request(
-            data={"mode": "get", "name": name}
+        response = self._capture_client.request(
+            data={"capture_type": datatypes.String("image")}
         )
-        logger.info(f"Response from connect request: {response}")
-        return response[0]["value"]
+        return response[0]["capture"].to_numpy()
 
-    def set_parameter(self, name: str, value: Any) -> Any:
-        """
-        Set the value of a camera parameter.
-
-        Args:
-            name (str): The name of the parameter to set.
-            value (Any): The value to set the parameter to.
-        Returns:
-            The value that was set, as returned by the server.
-        """
-        logger.info("Sending request to connect")
-        response = self._parameter_client.request(
-            data={"mode": "set", "name": name, "value": value}
+    def start_stream(self) -> None:
+        """Ask the camera server to start publishing video frames."""
+        self._stream_client.request(
+            data={
+                "stream_type": datatypes.String("image"),
+                "stream_command": datatypes.String("start"),
+            }
         )
-        logger.info(f"Response from connect request: {response}")
-        return response[0]["value"]
+
+    def stop_stream(self) -> None:
+        """Ask the camera server to stop publishing video frames."""
+        self._stream_client.request(data={"stream_command": datatypes.String("stop")})
 
     def delete(self) -> None:
-        """
-        Release all BabyROS nodes.
-        """
-        self._connection_client.delete()
+        """Release the BabyROS clients."""
         self._capture_client.delete()
-        self._parameter_client.delete()
-        self._start_video_stream_publisher.delete()
-        self._stop_video_stream_publisher.delete()
+        self._stream_client.delete()
 
 
-def log_image(data: np.ndarray) -> None:
-    """
-    Log image to the rerun viewer.
-    """
-    rr.log("Single_Image_Capture", rr.Image(data))
+def log_image(image: np.ndarray) -> None:
+    """Log the captured image to the Rerun viewer."""
+    rr.log("Single_Image_Capture", rr.Image(image))
 
 
-def log_video(data: np.ndarray) -> None:
-    """
-    Log video frames to the rerun viewer.
-    """
-    rr.log(
-        "Contionous_Image_Capture",
-        rr.EncodedImage(contents=data, media_type="image/jpeg"),
-    )
+def log_video(image: datatypes.Image) -> None:
+    """Log one video frame to the Rerun viewer."""
+    rr.log("Continuous_Image_Capture", rr.Image(image.to_numpy(copy=False)))
 
 
 def main():
@@ -170,35 +83,20 @@ def main():
     video_subscriber = None
     try:
         name = "my_ids_camera"
-        camera = IDS(name=name, serial_number="4108909352")
-        base_topic = f"medulla/v1/camera/ids/IDS/{name}"
+        camera = IDSClient(name=name)
+        base_topic = f"medulla/camera/IDSU336L0CX/{name}"
 
-        video_subscriber = node.Subscriber(
-            topic=f"{base_topic}/video",
-            callback=log_video,
-        )
+        video_subscriber = node.Subscriber(topic=f"{base_topic}/stream/image", callback=log_video)
 
-        logger.debug(
-            f"AcquisitionFrameRate: {camera.get_parameter('AcquisitionFrameRate')}"
-        )
-        logger.debug(f"ExposureTime: {camera.get_parameter('ExposureTime')}")
-        logger.debug(
-            f"DeviceLinkThroughputLimit: {camera.get_parameter('DeviceLinkThroughputLimit')}"
-        )
+        log_image(camera.capture())
 
-        camera.set_parameter("ExposureTime", 35000.0)
-        image = camera.capture()
-        log_image(image)
-        camera.set_parameter("DeviceLinkThroughputLimit", 290000000)
-        camera.set_parameter("AcquisitionFrameRate", 12.0)
-        camera.set_parameter("ExposureTime", 60000.0)
-
-        camera.start_video_stream()
+        camera.start_stream()
         time.sleep(5)
-        camera.stop_video_stream()
+        camera.stop_stream()
     except KeyboardInterrupt:
         logger.info("Shutting down.")
     finally:
+        rr.disconnect()
         if camera is not None:
             camera.delete()
         if video_subscriber is not None:
