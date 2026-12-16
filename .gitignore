@@ -19,6 +19,8 @@ profiling/
 results/
 examples/datatypes/guide.md
 outputs/
+logs/
+*.mcap
 
 scripts/
 backup_assets/
