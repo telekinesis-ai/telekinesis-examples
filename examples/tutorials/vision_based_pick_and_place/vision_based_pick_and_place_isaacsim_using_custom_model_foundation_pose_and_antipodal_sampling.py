@@ -21,7 +21,7 @@ Poses are [x, y, z, rx, ry, rz] in meters and degrees. Joint angles are in degre
 Needs the Iris package and onnxruntime: pip install telekinesis-iris onnxruntime
 
 Before you run: start Isaac Sim with the Telekinesis extension, open
-connector_bin_picking_scene.usda and press Play.
+connector_bin_picking_scene.usda.
 
 Run:
     python vision_based_pick_and_place_isaacsim_using_custom_model_foundation_pose_and_antipodal_sampling.py

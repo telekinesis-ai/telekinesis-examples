@@ -15,7 +15,7 @@ Rerun shows the robot cell in 3D and the live wrist camera.
 Poses are [x, y, z, rx, ry, rz] in meters and degrees. Joint angles are in degrees.
 
 Before you run: start Isaac Sim with the Telekinesis extension, open
-vision_based_pick_and_place_scene.usda and press Play.
+vision_based_pick_and_place_scene.usda.
 
 Run:
     python vision_based_pick_and_place_isaacsim.py
