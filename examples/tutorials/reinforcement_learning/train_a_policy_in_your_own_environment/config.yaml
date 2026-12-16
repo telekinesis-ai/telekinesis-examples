@@ -1,0 +1,53 @@
+# ReachEnv: move and turn a body to a random goal pose on a plane.
+
+env:
+  num_envs: 64                     # Copies of the task, stepped together.
+  device: cpu                      # Small networks often train faster on the CPU.
+
+runner:
+  # Each iteration collects num_steps_per_env steps per copy, then updates the policy.
+  num_learning_iterations: 200
+  num_steps_per_env: 100
+  obs_groups:                      # The observation groups the actor and the critic read.
+    actor: [policy]                # The group name ReachEnv uses in _observations().
+    critic: [policy]
+  seed: 0                          # Makes the run repeatable while you work on the environment.
+  verbose: true
+  check_for_nan: true              # Stops with an error on a NaN in a reward or an observation.
+
+  logger:
+    log_dir: logs                  # Each run is written to logs/<experiment>/<date>_<time>/.
+    experiment: reach_ppo
+    log_interval: 20               # Print a report every 20 iterations.
+    save_interval: 100             # Save a checkpoint every 100 iterations, and at the end.
+    keep_last_n: 5
+    save_best: true                # Keep model_best.pt, the best-scoring checkpoint.
+    log_video: false               # ReachEnv has no render(), so there are no videos to record.
+
+  algorithm:                       # PPO settings.
+    class_name: PPO
+    learning_rate: 0.0003
+    num_learning_epochs: 5
+    num_mini_batches: 4
+    schedule: adaptive
+    desired_kl: 0.01
+    clip_param: 0.2
+    entropy_coef: 0.005
+    gamma: 0.99
+    lam: 0.95
+
+  actor:                           # The policy network, which the export writes to policy.onnx.
+    class_name: MLPModel
+    hidden_dims: [64, 64]
+    activation: elu
+    obs_normalization: true
+    distribution_cfg:
+      class_name: GaussianDistribution
+      init_std: 1.0
+      std_range: [0.05, 1.5]
+
+  critic:                          # The value network, used only during training.
+    class_name: MLPModel
+    hidden_dims: [64, 64]
+    activation: elu
+    obs_normalization: true

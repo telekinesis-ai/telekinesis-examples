@@ -1,0 +1,61 @@
+# Isaac-Velocity-Flat-Anymal-C-v0: walk an ANYbotics ANYmal C at a commanded velocity.
+# https://isaac-sim.github.io/IsaacLab/main/source/overview/environments.html
+
+env:
+  framework: isaaclab
+  id: Isaac-Velocity-Flat-Anymal-C-v0   # The task to train on.
+  num_envs: 4096                   # Copies of the task, stepped together.
+  device: auto                     # A GPU if PyTorch finds one, otherwise cpu.
+  headless: true                   # Run Isaac Sim without a window.
+
+runner:
+  # Each iteration collects num_steps_per_env steps per copy, then updates the policy.
+  num_learning_iterations: 1500
+  num_steps_per_env: 24
+  obs_groups:                      # The observation groups the actor and the critic read.
+    actor: [policy]                # This task has one group, "policy".
+    critic: [policy]
+  verbose: true
+  check_for_nan: false
+  torch_compile_mode: null
+
+  logger:
+    log_dir: logs                  # Each run is written to logs/<experiment>/<date>_<time>/.
+    experiment: isaaclab_ppo
+    log_interval: 10               # Print a report every 10 iterations.
+    save_interval: 100             # Save a checkpoint every 100 iterations, and at the end.
+    keep_last_n: 5
+    save_best: true                # Keep model_best.pt, the best-scoring checkpoint.
+    log_video: true                # Record a video of the policy next to each checkpoint.
+    resume: null
+
+  algorithm:                       # PPO settings.
+    class_name: PPO
+    optimizer: adam
+    learning_rate: 0.001
+    num_learning_epochs: 5
+    num_mini_batches: 4
+    schedule: adaptive
+    desired_kl: 0.01
+    clip_param: 0.2
+    entropy_coef: 0.005
+    gamma: 0.99
+    lam: 0.95
+    max_grad_norm: 1.0
+    value_loss_coef: 1.0
+
+  actor:                           # The policy network, which the export writes to policy.onnx.
+    class_name: MLPModel
+    hidden_dims: [512, 256, 128]
+    activation: elu
+    obs_normalization: true
+    distribution_cfg:
+      class_name: GaussianDistribution
+      init_std: 1.0
+      std_range: [0.2, 2.0]
+
+  critic:                          # The value network, used only during training.
+    class_name: MLPModel
+    hidden_dims: [512, 256, 128]
+    activation: elu
+    obs_normalization: true
