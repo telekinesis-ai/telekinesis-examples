@@ -1,16 +1,18 @@
 """
-Picks one object and places it with a Robotiq Hand-E attached to a UR10e, and visualizes it in Rerun.
+Picks one object and places it with an OnRobot RG2 attached to a UR10e, and visualizes it in Rerun.
 
 Supports Universal Robots (UR), virtual, and Isaac Sim.
 
 - Virtual (no arguments): the robot and the gripper both run offline. The robot moves in
-  Rerun, and the Hand-E fingers open and close at the gripper's datasheet speed.
+  Rerun, and the RG2 fingers open and close at the gripper's datasheet speed.
 - Isaac Sim (--prim_path and --gripper_prim_path): both are connected to the simulation.
-- Real hardware (--ip): the robot connects at that IP, and the Hand-E through the
-  Robotiq URCap on the same UR controller.
+  The poses below belong to the scene of the Pick and Place in Isaac Sim tutorial.
+- Real hardware (--ip and --gripper_ip): the robot connects at its controller's IP, and
+  the RG2 at the IP of its OnRobot Compute Box.
 
 Usage:
-    python place.py [--ip <ROBOT_IP>]
+    python place.py
+    python place.py --ip <ROBOT_IP> --gripper_ip <COMPUTE_BOX_IP>
     python place.py --prim_path <ROBOT_PRIM_PATH> --gripper_prim_path <GRIPPER_PRIM_PATH>
     python place.py --prim_path <ROBOT_PRIM_PATH> --gripper_prim_path <GRIPPER_PRIM_PATH> --save-rrd place.rrd
 """
@@ -23,17 +25,22 @@ import rerun as rr
 from loguru import logger
 
 from telekinesis.synapse.robots.manipulators import universal_robots
-from telekinesis.synapse.tools.parallel_grippers import robotiq
+from telekinesis.synapse.tools.parallel_grippers import onrobot
 from telekinesis.tf import tfutils
 
-# Cartesian poses [x, y, z, rx, ry, rz] in meters and Euler XYZ degrees, robot base frame.
-PICK_POSE = [0.09, 0.509, 0.15, 180, 0, 0]
-PLACE_POSE = [-0.6, -0.1, 0.15, 180, 0, 90]
+# TCP poses [x, y, z, rx, ry, rz] in meters and Euler XYZ degrees, robot base frame.
+# Replace with poses taught in your own cell.
+PICK_POSE = [0.76, -0.27, 0, -180, 0, -90]
+PLACE_POSE = [0.25, 0.4, 0, 180, 0, 0]
 APPROACH_OFFSET_Z = 0.1  # m, pre-pick and pre-place distance above the poses
+HOME_JOINTS = [0, -90, -90, -90, 90, 0]  # degrees
 
-# Joint angles in degrees.
-HOME_JOINTS = [-90, -90, 90, -90, -90, 0]
-INTERMEDIATE_JOINTS = [-45, -90, 90, -90, -90, 0]
+# The gripper sits 17.5 mm out from the robot flange.
+FLANGE_T_GRIPPER = [0, 0, 0.0175, 0, 0, 0]
+# Distance from the flange to the point between the fingertips, in meters. The poses place
+# this point. The values are those of the Pick and Place tutorials.
+TCP_OFFSET_Z_SIMULATION = 0.21
+TCP_OFFSET_Z_REAL = 0.225
 
 # Length of the axis arrows drawn at the pick and place poses, in meters.
 AXIS_LENGTH = 0.05
@@ -58,6 +65,7 @@ def log_frame(path: str, base_T_frame: np.ndarray) -> None:
 
 
 def main(ip: str | None,
+         gripper_ip: str | None,
          prim_path: str | None,
          gripper_prim_path: str | None,
          save_rrd: str | None) -> None:
@@ -68,7 +76,7 @@ def main(ip: str | None,
 
     #===================== Create Robot and Gripper =============================
     robot = universal_robots.UniversalRobotsUR10E(name="ur10e")
-    gripper = robotiq.RobotiqHandE()
+    gripper = onrobot.OnRobotRG2()
 
     # ==================== Visualization (Optional) =============================
     # The robot is drawn live in every mode. Attaching the gripper below draws it
@@ -88,17 +96,26 @@ def main(ip: str | None,
         # Neither --ip nor --prim_path: both stay offline.
         if ip:
             robot.connect(ip=ip)
-            gripper.connect(ip=ip, protocol="URCAP")  # the URCap on the UR controller
+            gripper.connect(ip=gripper_ip)  # the OnRobot Compute Box
         elif prim_path:
             robot.connect(simulation_prim_path=prim_path)
             gripper.connect(simulation_prim_path=gripper_prim_path)
-        robot.attach_tool(gripper)
+        robot.attach_tool(gripper, transform=FLANGE_T_GRIPPER)
+
+        # ==================== Add TCP ==========================================
+        tcp_offset_z = TCP_OFFSET_Z_REAL if ip else TCP_OFFSET_Z_SIMULATION
+        robot.add_tcp(name="gripper_tcp", transform=[0, 0, tcp_offset_z, 0, 0, 0], set_active=True)
+
+        # ==================== Set Speed ========================================
+        # Joint in deg/s and deg/s^2, Cartesian in m/s and m/s^2.
+        robot.set_joint_speed(speed=20.0)
+        robot.set_joint_acceleration(acceleration=20.0)
+        robot.set_cartesian_speed(speed=0.2)
+        robot.set_cartesian_acceleration(acceleration=0.2)
 
         # ==================== Run Skill ========================================
         robot.set_joint_positions(HOME_JOINTS)
         robot.pick(PICK_POSE, APPROACH_OFFSET_Z)
-
-        robot.set_joint_positions(INTERMEDIATE_JOINTS)
         robot.place(PLACE_POSE, APPROACH_OFFSET_Z)
         logger.success("Placed the object.")
         rr.log("/place/status", rr.TextLog("Placed the object."))
@@ -119,20 +136,26 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Place Synapse example")
     parser.add_argument("--ip", type=str, default=None,
                          help="UR robot IP address for real hardware, e.g. 192.168.1.100")
+    parser.add_argument("--gripper_ip", type=str, default=None,
+                         help="OnRobot Compute Box IP address for real hardware, e.g. 192.168.1.1. "
+                              "Required with --ip.")
     parser.add_argument("--prim_path", type=str, default=None,
                          help='Isaac Sim robot prim path, e.g. '
-                              '"/World/vention_table/robot_mount/UR10e_assembly/UR10e"')
+                              '"/World/robot_mount/UR10e_assembly/UR10e"')
     parser.add_argument("--gripper_prim_path", type=str, default=None,
                          help='Isaac Sim gripper prim path, e.g. '
-                              '"/World/vention_table/robot_mount/UR10e_assembly/Hand_E". '
+                              '"/World/robot_mount/UR10e_assembly/RG2". '
                               'Required with --prim_path.')
     parser.add_argument("--save-rrd", type=str, default=None,
                          help="Save the Rerun recording to this .rrd file instead of opening the viewer")
     args = parser.parse_args()
+    if args.ip and not args.gripper_ip:
+        parser.error("--ip needs --gripper_ip: the place needs the real gripper")
     if args.prim_path and not args.gripper_prim_path:
         parser.error("--prim_path needs --gripper_prim_path: the place needs the simulated gripper")
 
     main(ip=args.ip,
+         gripper_ip=args.gripper_ip,
          prim_path=args.prim_path,
          gripper_prim_path=args.gripper_prim_path,
          save_rrd=args.save_rrd)
