@@ -134,15 +134,16 @@ def main():
             pick = tree.lookup_transform(source_name="robot_base", target_name=f"pick_{box_slot}", rot_type="deg")
             place = tree.lookup_transform(source_name="robot_base", target_name=f"place_{box_slot}", rot_type="deg")
 
-            # Pick: approach from 0.65 m above the robot base, high enough to clear the stack, move down,
-            # turn the suction on, lift.
-            robot.pick(pick_pose=pick, approach_offset_z=0.65 - pick[2])
+            # Pick: approach from 0.72 m above the robot base, move down, turn the suction on, lift. The
+            # box must be lifted by more than its own height, or it hits the next box in its layer.
+            robot.pick(pick_pose=pick, approach_offset_z=0.72 - pick[2])
 
             # A straight line between the pallets would pass the robot base, so turn in joint space
             # through the intermediate joint positions.
             robot.set_joint_positions(joint_positions=intermediate_joint_positions)
 
-            # Place: approach from 0.65 m above the robot base, move down, turn the suction off, lift.
+            # Place: approach from 0.65 m above the robot base, close to the highest the robot reaches over
+            # the far row, move down, turn the suction off, lift.
             robot.place(place_pose=place, approach_offset_z=0.65 - place[2])
 
             # Back between the pallets, ready for the next box.
