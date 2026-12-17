@@ -1,19 +1,17 @@
 """
-Estimates a 6-DoF grasp pose for a pilot light with your own Iris model,
-point-to-plane ICP and the antipodal sampler.
+Estimates a 6-DoF grasp pose for a black cable gland with your own Iris model,
+FoundationPose and the antipodal sampler.
 
-Application: picking a known part (here a pilot light) from a bin of
+Application: picking a known part (here a black cable gland) from a bin of
 mixed parts, e.g. machine tending or assembly feeding.
 
-1. Client side: your Iris model (ONNX), trained on these parts, segments every
-   part in the RGB image. The mask of the best pilot light is the input of the
-   server skill. Needs the Iris package (`pip install telekinesis-iris`) and
-   `onnxruntime`.
-2. Server side, one request (`vitreous.estimate_6dof_grasp_pose_using_custom_model_icp_and_antipodal_sampling`):
-   - point-to-plane ICP fits the CAD to the part's masked depth points
-     (depth only; no colour needed). It starts from several rotations of
-     the CAD placed on the observed surface and keeps the one that
-     explains the most observed points.
+1. Inside the SDK call, your Iris model (ONNX), trained on these parts,
+   segments every part in the RGB image. The mask of the best detection of
+   `class_name` goes to the pose fit. Needs the Iris support
+   (`pip install "telekinesis-ai[iris-rfdetr]"`).
+2. Server side, one request (`vitreous.estimate_grasp_pose_using_custom_detector_fpose_antipodal`):
+   - FoundationPose fits the CAD to the part's mask from the colour and
+     depth images.
    - the antipodal sampler finds pairs of opposite-facing CAD surfaces the
      fingers can squeeze (contacts at most 4 cm apart). Its poses sit at
      the midpoint between the two contacts (+Y closes the fingers, +Z
@@ -32,25 +30,24 @@ import rerun.blueprint as rrb
 from loguru import logger
 
 from telekinesis import datatypes, vitreous
-from telekinesis.iris.deploy import Model
 
 
-def estimate_6dof_grasp_pose_using_custom_model_icp_and_antipodal_sampling_example():
-    """Finds the pilot light's pose and a grasp on it."""
+def estimate_grasp_pose_using_custom_detector_fpose_antipodal_example():
+    """Finds the black cable gland's pose and a grasp on it."""
     # ===================== Load Data ==========================================
     # RealSense D4xx RGB-D frame of a bin of mixed connectors. The depth image
     # is stored in millimetres; depth_scale converts it to metres.
     rgb_image = datatypes.Image.from_url(
-        "https://assets.telekinesis.ai/examples/v1/images/pilot_light_rgb.webp"
+        "https://assets.telekinesis.ai/examples/v1/images/connector_bin_rgb.webp"
     )
     depth_image = datatypes.DepthImage.from_url(
-        "https://assets.telekinesis.ai/examples/v1/depth_images/pilot_light_depth.png",
+        "https://assets.telekinesis.ai/examples/v1/depth_images/connector_bin_depth.png",
         depth_scale=0.001,
     )
 
-    # CAD model of the pilot light, in metres.
+    # CAD model of the black cable gland, in metres.
     mesh = datatypes.Mesh3D.from_url(
-        "https://assets.telekinesis.ai/examples/v1/meshes/panel_mount_pilot_light.ply"
+        "https://assets.telekinesis.ai/examples/v1/meshes/black_cable_gland.ply"
     )
 
     # ===================== Camera Calibration =================================
@@ -68,10 +65,10 @@ def estimate_6dof_grasp_pose_using_custom_model_icp_and_antipodal_sampling_examp
         height=rgb_image.height,
     )
 
-    # ===================== Segment Parts ======================================
+    # ===================== Custom Detector ====================================
     # Iris model (RF-DETR instance segmentation, trained on these parts). The
-    # ONNX file is downloaded once and cached.
-    model_path = Path.home() / ".cache/telekinesis/rfdetr_seg_medium_connector.onnx"
+    # ONNX file is downloaded once and cached. The skill runs it on the color image.
+    model_path = Path.home() / ".cache/telekinesis/models/rfdetr_seg_medium_connector.onnx"
     if not model_path.exists():
         model_path.parent.mkdir(parents=True, exist_ok=True)
         urllib.request.urlretrieve(
@@ -79,20 +76,6 @@ def estimate_6dof_grasp_pose_using_custom_model_icp_and_antipodal_sampling_examp
             f"{model_path}.part",
         )
         Path(f"{model_path}.part").replace(model_path)
-    prediction = Model(model_path).predict(rgb_image.data, confidence_threshold=0.5)
-
-    # The best pilot light; `prediction.masks` holds one boolean (H, W) mask per
-    # detection.
-    candidates = [
-        i
-        for i, name in enumerate(prediction.class_names)
-        if name == "panel_mount_pilot_light"
-    ]
-    if not candidates:
-        raise RuntimeError("Iris found no pilot light in the image.")
-    best = max(candidates, key=lambda i: prediction.scores[i])
-    mask = datatypes.SegmentationImage(prediction.masks[best].astype(np.uint8))
-    logger.info(f"Iris: {len(prediction)} parts, {len(candidates)} pilot light(s)")
 
     # ===================== Run Skill ==========================================
     # Antipodal grasps sampled on the CAD.
@@ -105,11 +88,13 @@ def estimate_6dof_grasp_pose_using_custom_model_icp_and_antipodal_sampling_examp
     min_fit_score = 0.5
 
     grasp_pose, grasp_poses, grasp_scores, object_pose, fit_score = (
-        vitreous.estimate_6dof_grasp_pose_using_custom_model_icp_and_antipodal_sampling(
+        vitreous.estimate_grasp_pose_using_custom_detector_fpose_antipodal(
+            rgb_image=rgb_image,
             depth_image=depth_image,
             camera_calibration=camera_calibration,
             mesh=mesh,
-            mask=mask,
+            model_path=model_path,
+            class_name="black_cable_gland",  # Replace with the class of your part
             num_grasps=num_grasps,
             alignment_axis_W=alignment_axis_W,
             max_approach_angle_deg=max_approach_angle_deg,
@@ -125,14 +110,14 @@ def estimate_6dof_grasp_pose_using_custom_model_icp_and_antipodal_sampling_examp
 
     # ===================== Visualization ======================================
     rr.init(
-        "estimate_6dof_grasp_pose_using_custom_model_icp_and_antipodal_sampling_example",
+        "estimate_grasp_pose_using_custom_detector_fpose_antipodal_example",
         spawn=True,
     )
     rr.send_blueprint(
         rrb.Horizontal(
             rrb.Spatial2DView(
                 origin="/image",
-                name="Image with Detection Mask and ICP Pose",
+                name="Image with Foundation Pose",
             ),
             rrb.Spatial3DView(
                 origin="/scene", name="3D Scene with Antipodal Grasp Pose"
@@ -144,17 +129,10 @@ def estimate_6dof_grasp_pose_using_custom_model_icp_and_antipodal_sampling_examp
     # The scene is in the camera frame: X right, Y down, Z forward.
     rr.log("/scene", rr.ViewCoordinates.RDF, static=True)
 
-    # The mask in green over the image.
+    # The color image.
     datatypes.visualize(rgb_image, entity_path="/image")
-    rr.log(
-        "/image/detection",
-        rr.AnnotationContext(
-            [(0, "background", (0, 0, 0, 0)), (1, "detection", (0, 220, 120))]
-        ),
-        rr.SegmentationImage(mask.data, opacity=0.4),
-    )
 
-    # Image: the ICP object pose as 8 cm axes (X red, Y green, Z blue)
+    # Image: the FoundationPose object pose as 8 cm axes (X red, Y green, Z blue)
     # projected into the image.
     corners = object_pose.data[:3, 3] + np.vstack(
         [np.zeros(3), 0.08 * object_pose.data[:3, :3].T]
@@ -207,4 +185,4 @@ def estimate_6dof_grasp_pose_using_custom_model_icp_and_antipodal_sampling_examp
 
 
 if __name__ == "__main__":
-    estimate_6dof_grasp_pose_using_custom_model_icp_and_antipodal_sampling_example()
+    estimate_grasp_pose_using_custom_detector_fpose_antipodal_example()

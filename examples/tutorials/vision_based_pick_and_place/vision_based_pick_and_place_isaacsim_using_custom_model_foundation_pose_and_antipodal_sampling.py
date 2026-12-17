@@ -9,7 +9,7 @@ pick, the camera captures new images:
 1. The wrist camera captures a color image and a depth image of the bin.
 2. Your Iris model (RF-DETR instance segmentation, trained on these connectors) segments every
    part, and the most confident black cable gland is picked next.
-3. `vitreous.estimate_6dof_grasp_pose_using_custom_model_foundation_pose_and_antipodal_sampling`
+3. `vitreous.estimate_grasp_pose_using_custom_detector_fpose_antipodal`
    estimates the 6D pose of that gland with FoundationPose and samples antipodal grasps on its
    CAD model. It returns the best collision-free grasp.
 4. The robot picks it and places it at its place pose.
@@ -129,7 +129,7 @@ def main():
 
     # =========================== Prepare ========================================
     # The Iris model for the connectors. The ONNX file is downloaded once and cached.
-    model_path = Path.home() / ".cache/telekinesis/rfdetr_seg_medium_connector.onnx"
+    model_path = Path.home() / ".cache/telekinesis/models/rfdetr_seg_medium_connector.onnx"
     if not model_path.exists():
         model_path.parent.mkdir(parents=True, exist_ok=True)
         urllib.request.urlretrieve(
@@ -189,7 +189,7 @@ def main():
             # FoundationPose gives the pose of the gland, and the antipodal sampler returns grasps
             # on its CAD model. grasp_pose is the best grasp, camera_T_tcp, with TCP +Z the
             # approach direction.
-            grasp_pose, _, _, _, fit_score = vitreous.estimate_6dof_grasp_pose_using_custom_model_foundation_pose_and_antipodal_sampling(
+            grasp_pose, _, _, _, fit_score = vitreous.estimate_grasp_pose_using_custom_detector_fpose_antipodal(
                 rgb_image=rgb_image,
                 depth_image=depth_image,
                 camera_calibration=camera_calibration,

@@ -9,8 +9,10 @@ by a text prompt, its masked depth becomes a point cloud, GraspGenX
 generates grasps for the Robotiq 2F-85, and grasps that would hit
 neighbouring parts are dropped. The 3 most confident detections are tried
 and the single best-scored collision-free grasp comes back (or empty
-outputs when there is none), in the camera frame: `camera_T_hand`, the
-gripper base (pass `hand_T_tcp` to get `camera_T_tcp`).
+outputs when there is none; set `max_results` above 1, or -1, for a ranked
+list of grasps over all tried detections), in the camera frame:
+`camera_T_hand`, the gripper base (pass `hand_T_tcp` to get
+`camera_T_tcp`).
 
 GraspGenX serves any gripper from one model: the gripper is described by
 its link meshes at the fully-open and half-open states, which the synapse
@@ -26,7 +28,7 @@ from telekinesis import datatypes, vitreous
 from telekinesis.synapse.tools.parallel_grippers import robotiq
 
 
-def estimate_6dof_grasp_pose_using_sam3_and_graspgenx_example():
+def estimate_grasp_pose_using_sam3_graspgenx_example():
     """Finds a collision-free grasp on a Centronics connector in a bin."""
     # ===================== Load Data ==========================================
     # RealSense D4xx RGB-D frame of a bin of mixed connectors. The depth
@@ -73,6 +75,7 @@ def estimate_6dof_grasp_pose_using_sam3_and_graspgenx_example():
     objects = "black connector"  # SAM3 text prompt
     selection_policy = "highest_score"  # rank detections by SAM3 score
     num_candidates = 3  # detections tried; the best grasp among them wins
+    max_results = 1  # grasps returned, best first; raise it for a ranked list
     depth_max = 1.0  # m; ignore depth beyond the bin
     voxel_size = 0.002  # m; point cloud downsampling
     num_grasps = 200  # grasps GraspGenX samples per detection
@@ -82,7 +85,7 @@ def estimate_6dof_grasp_pose_using_sam3_and_graspgenx_example():
     max_approach_angle_deg = 45.0  # max tilt from the camera's viewing axis
 
     grasp_pose, grasp_score, mask, detection_score, message = (
-        vitreous.estimate_6dof_grasp_pose_using_sam3_and_graspgenx(
+        vitreous.estimate_grasp_pose_using_sam3_graspgenx(
             rgb_image=rgb_image,
             depth_image=depth_image,
             camera_calibration=camera_calibration,
@@ -91,6 +94,7 @@ def estimate_6dof_grasp_pose_using_sam3_and_graspgenx_example():
             gripper_half_open=gripper_half_open,
             selection_policy=selection_policy,
             num_candidates=num_candidates,
+            max_results=max_results,
             depth_max=depth_max,
             voxel_size=voxel_size,
             num_grasps=num_grasps,
@@ -112,7 +116,7 @@ def estimate_6dof_grasp_pose_using_sam3_and_graspgenx_example():
     found = len(grasp_pose.data) > 0
 
     # ===================== Visualization ======================================
-    rr.init("estimate_6dof_grasp_pose_using_sam3_and_graspgenx_example", spawn=True)
+    rr.init("estimate_grasp_pose_using_sam3_graspgenx_example", spawn=True)
     rr.send_blueprint(
         rrb.Horizontal(
             rrb.Spatial2DView(origin="/image", name="Image with Detection Mask"),
@@ -169,4 +173,4 @@ def estimate_6dof_grasp_pose_using_sam3_and_graspgenx_example():
 
 
 if __name__ == "__main__":
-    estimate_6dof_grasp_pose_using_sam3_and_graspgenx_example()
+    estimate_grasp_pose_using_sam3_graspgenx_example()

@@ -1,13 +1,15 @@
 """
-Demonstrates planar picking by name: SAM3 + PCA in one request.
+Demonstrates shape-based planar picking: BiRefNet + Hu moments in one request.
 
-Application: picking a named part type from a tray, bin or conveyor that
-also holds other objects (cables, tools, packaging), e.g. "metal bar".
+Application: conveyor picking and part feeding where only parts with a
+known outline must be picked; anything else on the belt is ignored. The
+outline is taught once from a reference photo of the part.
 
-The server runs the whole pipeline: SAM3 (Cornea) segments the parts named
-by the prompt and one is chosen by `selection_policy`. Its position is the
-mask centroid at the median depth inside the mask, and its yaw is the
-mask's principal axis, in the camera frame (`camera_T_object`).
+The server runs the whole pipeline: BiRefNet (Cornea) segments the
+foreground, `detect_contours` (Retina) splits it into parts,
+`match_contours_using_hu_moments` (Retina) picks the part whose outline
+best matches the template (independent of position, rotation and scale),
+and `calculate_mask_pca` / `estimate_planar_pose` (Pupil) give its pose.
 """
 
 import numpy as np
@@ -18,21 +20,28 @@ from loguru import logger
 from telekinesis import datatypes, vitreous
 
 
-def estimate_planar_object_pose_using_sam3_and_pca_example():
-    """Finds the pick pose of a flat metal bar in a bin by its name."""
+def estimate_planar_pose_using_birefnet_hu_example():
+    """Finds an eye bolt on the conveyor by its outline."""
     # ===================== Load Data ==========================================
-    # Top-down grayscale image of flat metal bars in a bin (XYZ-IBD dataset).
+    # Top-down image of eye bolts and gears lying flat on a conveyor belt.
     rgb_image = datatypes.Image.from_url(
-        "https://assets.telekinesis.ai/examples/v1/images/xyzibd_flat_bars_bin_gray.png"
+        "https://assets.telekinesis.ai/examples/v1/images/parts-on-conveyor.png"
+    )
+
+    # Outline of an eye bolt, taught once from a separate reference photo.
+    template_mask = datatypes.SegmentationImage(
+        datatypes.Image.from_url(
+            "https://assets.telekinesis.ai/examples/v1/images/eye_bolt_template.webp"
+        ).data[..., 0]
     )
 
     # ===================== Camera Calibration =================================
-    # Pinhole intrinsics for this 1280 x 920 image, without lens distortion:
+    # Pinhole intrinsics for this 848 x 480 image, without lens distortion:
     # [[fx, 0, cx], [0, fy, cy], [0, 0, 1]] in pixels.
     intrinsic_matrix = np.array(
         [
-            [1100.0, 0.0, 640.0],
-            [0.0, 1100.0, 460.0],
+            [603.0, 0.0, 424.0],
+            [0.0, 603.0, 240.0],
             [0.0, 0.0, 1.0],
         ]
     )
@@ -43,23 +52,24 @@ def estimate_planar_object_pose_using_sam3_and_pca_example():
     )
 
     # ===================== Depth Image ========================================
-    # Only the 2D image is used here. The bars lie flat in the bin at the
-    # cell's known working distance (0.4 m), so every pixel gets that depth.
+    # This camera has no depth sensor. The parts lie flat on the belt at the
+    # cell's known working distance (0.6 m), so every pixel gets that depth.
     depth_image = datatypes.DepthImage(
-        np.full((rgb_image.height, rgb_image.width), 0.4, dtype=np.float32)
+        np.full((rgb_image.height, rgb_image.width), 0.6, dtype=np.float32)
     )
 
     # ===================== Run Skill ==========================================
-    objects = "metal bar"  # SAM3 text prompt
-    selection_policy = "largest_area"  # the largest mask is a fully visible bar
+    hu_max_distance = 0.1  # reject the pick if nothing resembles the eye bolt
+    contour_min_area = 2000  # px; drops the gears
 
     pose, transform, mask, score, num_instances = (
-        vitreous.estimate_planar_object_pose_using_sam3_and_pca(
+        vitreous.estimate_planar_pose_using_birefnet_hu(
             rgb_image=rgb_image,
             depth_image=depth_image,
             camera_calibration=camera_calibration,
-            objects=objects,
-            selection_policy=selection_policy,
+            template_mask=template_mask,
+            hu_max_distance=hu_max_distance,
+            contour_min_area=contour_min_area,
         )
     )
 
@@ -67,11 +77,13 @@ def estimate_planar_object_pose_using_sam3_and_pca_example():
     logger.info(f"pose [x, y, z, roll, pitch, yaw] (m, deg): {np.round(pose.data, 4)}")
     logger.info(f"transform (camera_T_object):\n{np.round(transform.data, 4)}")
     logger.info(f"mask: {np.count_nonzero(mask.data)} object pixels")
-    logger.info(f"score: {score.data:.3f}")
+    logger.info(f"best Hu distance: {score.data}")
     logger.info(f"num_instances: {num_instances.data}")
 
     # ===================== Visualization ======================================
-    rr.init("estimate_planar_object_pose_using_sam3_and_pca_example", spawn=True)
+    rr.init(
+        "estimate_planar_pose_using_birefnet_hu_example", spawn=True
+    )
     rr.send_blueprint(
         rrb.Horizontal(
             rrb.Spatial2DView(
@@ -134,4 +146,4 @@ def estimate_planar_object_pose_using_sam3_and_pca_example():
 
 
 if __name__ == "__main__":
-    estimate_planar_object_pose_using_sam3_and_pca_example()
+    estimate_planar_pose_using_birefnet_hu_example()

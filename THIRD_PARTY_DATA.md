@@ -48,7 +48,7 @@ Some example inputs loaded by the scripts in this repository (from `https://asse
 | `images/xyzibd_rods_bin_s56_gray.png` | `filter_image_using_frangi`, `filter_image_using_hessian`, `filter_image_using_sato` |
 | `images/xyzibd_rods_instance_mask.png` | `transform_mask_using_blob_thinning` |
 | `images/xyzibd_tie_rods_bin_gray.jpg` | `filter_image_using_morphological_close`, `filter_image_using_morphological_dilate` |
-| `point_clouds/xyzibd_brackets_bin_photoneo_downsampled.ply` | `filter_point_cloud_using_radius_outlier_removal` |
+| `point_clouds/xyzibd_brackets_bin_photoneo_downsampled.ply` | `filter_point_cloud_using_radius_outlier_removal`, `prepare_point_cloud` |
 | `point_clouds/xyzibd_brackets_bin_realsense.ply` | `filter_point_cloud_using_statistical_outlier_removal` |
 | `point_clouds/xyzibd_flat_bar_segmented.ply` | `calculate_oriented_bounding_box` |
 | `point_clouds/xyzibd_flat_bars_bin_downsampled.ply` | `calculate_axis_aligned_bounding_box`, `filter_point_cloud_using_plane_defined_by_point_normal_proximity`, `filter_point_cloud_using_plane_proximity`, `segment_point_cloud_using_plane`, `segment_point_cloud_using_vector_proximity` |

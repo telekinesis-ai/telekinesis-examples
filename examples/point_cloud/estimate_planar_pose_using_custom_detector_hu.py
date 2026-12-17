@@ -7,11 +7,11 @@ parts, when generic segmenters are not reliable. Here: pick the slotted
 bracket whose outline best matches the part's CAD outline from a bin of
 brackets.
 
-1. Client side: your Iris model (ONNX), trained on this part, segments every
-   part in the RGB image; the masks become one instance label image. Needs the
-   Iris package (`pip install telekinesis-iris`) and `onnxruntime`.
+1. Inside the SDK call, your Iris model (ONNX), trained on this part,
+   segments every part in the RGB image; the masks become one instance label
+   image. Needs the Iris support (`pip install "telekinesis-ai[iris-rfdetr]"`).
 2. Server side, one request
-   (`vitreous.estimate_planar_object_pose_using_custom_model_and_hu_moments`):
+   (`vitreous.estimate_planar_pose_using_custom_detector_hu`):
    each part's outline (Retina) is compared with the bracket's CAD outline
    using Hu moments, and the best match's position and yaw come from Pupil.
 """
@@ -25,7 +25,6 @@ import rerun.blueprint as rrb
 from loguru import logger
 
 from telekinesis import datatypes, vitreous
-from telekinesis.iris.deploy import Model
 
 # TEMPORARY: local copy of the outline, until it is uploaded to the assets server.
 DATA = (
@@ -35,7 +34,7 @@ DATA = (
 )
 
 
-def estimate_planar_object_pose_using_custom_model_and_hu_moments_example():
+def estimate_planar_pose_using_custom_detector_hu_example():
     """Finds the best-matching slotted bracket in a bin by its outline."""
     # ===================== Load Data ==========================================
     # RealSense RGB-D frame of a bin of slotted brackets. The depth image is
@@ -67,11 +66,11 @@ def estimate_planar_object_pose_using_custom_model_and_hu_moments_example():
         height=rgb_image.height,
     )
 
-    # ===================== Segment Parts ======================================
+    # ===================== Custom Detector ====================================
     # Iris model (RF-DETR instance segmentation, trained on this part). The ONNX
     # file is downloaded once and cached.
     model_path = (
-        Path.home() / ".cache/telekinesis/rfdetr_seg_small_vention_mo_gr_011_0090.onnx"
+        Path.home() / ".cache/telekinesis/models/rfdetr_seg_small_vention_mo_gr_011_0090.onnx"
     )
     if not model_path.exists():
         model_path.parent.mkdir(parents=True, exist_ok=True)
@@ -80,14 +79,6 @@ def estimate_planar_object_pose_using_custom_model_and_hu_moments_example():
             f"{model_path}.part",
         )
         Path(f"{model_path}.part").replace(model_path)
-    prediction = Model(model_path).predict(rgb_image.data, confidence_threshold=0.5)
-
-    # One label image for the skill: 0 = background, 1..N = parts, best score
-    # first. `prediction.masks` holds one boolean (H, W) mask per detection.
-    labels = np.zeros(depth_image.depth.shape, np.uint8)
-    for label, i in enumerate(np.argsort(-prediction.scores), start=1):
-        labels[prediction.masks[i] & (labels == 0)] = label
-    logger.info(f"Iris found {len(prediction)} brackets in the bin")
 
     # ===================== Run Skill ==========================================
     # Reject the pick if no part's outline resembles the bracket.
@@ -96,8 +87,9 @@ def estimate_planar_object_pose_using_custom_model_and_hu_moments_example():
     contour_min_area = 300
 
     pose, transform, mask, score, num_instances = (
-        vitreous.estimate_planar_object_pose_using_custom_model_and_hu_moments(
-            mask=datatypes.SegmentationImage(labels),
+        vitreous.estimate_planar_pose_using_custom_detector_hu(
+            rgb_image=rgb_image,
+            model_path=model_path,
             depth_image=depth_image,
             camera_calibration=camera_calibration,
             template_mask=template_mask,
@@ -114,7 +106,7 @@ def estimate_planar_object_pose_using_custom_model_and_hu_moments_example():
 
     # ===================== Visualization ======================================
     rr.init(
-        "estimate_planar_object_pose_using_custom_model_and_hu_moments_example",
+        "estimate_planar_pose_using_custom_detector_hu_example",
         spawn=True,
     )
     rr.send_blueprint(
@@ -181,4 +173,4 @@ def estimate_planar_object_pose_using_custom_model_and_hu_moments_example():
 
 
 if __name__ == "__main__":
-    estimate_planar_object_pose_using_custom_model_and_hu_moments_example()
+    estimate_planar_pose_using_custom_detector_hu_example()

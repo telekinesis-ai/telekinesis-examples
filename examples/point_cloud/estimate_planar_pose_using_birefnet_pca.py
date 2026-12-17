@@ -1,15 +1,15 @@
 """
-Demonstrates shape-based planar picking: BiRefNet + Hu moments in one request.
+Demonstrates planar picking: BiRefNet + contours + PCA in one request.
 
-Application: conveyor picking and part feeding where only parts with a
-known outline must be picked; anything else on the belt is ignored. The
-outline is taught once from a reference photo of the part.
+Application: picking flat parts lying on a tray, table or conveyor seen
+from above, when no prompt or model is needed: the part is whatever
+stands out from the background (cast housings, sheet-metal blanks,
+gaskets).
 
 The server runs the whole pipeline: BiRefNet (Cornea) segments the
-foreground, `detect_contours` (Retina) splits it into parts,
-`match_contours_using_hu_moments` (Retina) picks the part whose outline
-best matches the template (independent of position, rotation and scale),
-and `calculate_mask_pca` / `estimate_planar_pose` (Pupil) give its pose.
+foreground, `detect_contours` (Retina) splits it into parts, the largest
+fully visible part is chosen, and its principal axis and position come
+from `calculate_mask_pca` and `estimate_planar_pose` (Pupil).
 """
 
 import numpy as np
@@ -20,19 +20,12 @@ from loguru import logger
 from telekinesis import datatypes, vitreous
 
 
-def estimate_planar_object_pose_using_birefnet_and_hu_moments_example():
-    """Finds an eye bolt on the conveyor by its outline."""
+def estimate_planar_pose_using_birefnet_pca_example():
+    """Finds the pick pose of the largest eye bolt on a conveyor."""
     # ===================== Load Data ==========================================
     # Top-down image of eye bolts and gears lying flat on a conveyor belt.
     rgb_image = datatypes.Image.from_url(
         "https://assets.telekinesis.ai/examples/v1/images/parts-on-conveyor.png"
-    )
-
-    # Outline of an eye bolt, taught once from a separate reference photo.
-    template_mask = datatypes.SegmentationImage(
-        datatypes.Image.from_url(
-            "https://assets.telekinesis.ai/examples/v1/images/eye_bolt_template.webp"
-        ).data[..., 0]
     )
 
     # ===================== Camera Calibration =================================
@@ -59,17 +52,16 @@ def estimate_planar_object_pose_using_birefnet_and_hu_moments_example():
     )
 
     # ===================== Run Skill ==========================================
-    hu_max_distance = 0.1  # reject the pick if nothing resembles the eye bolt
-    contour_min_area = 2000  # px; drops the gears
+    contour_min_area = 5000  # px; drops the gears and the small eye bolts
+    selection_policy = "largest_area"  # the largest mask is a fully visible part
 
     pose, transform, mask, score, num_instances = (
-        vitreous.estimate_planar_object_pose_using_birefnet_and_hu_moments(
+        vitreous.estimate_planar_pose_using_birefnet_pca(
             rgb_image=rgb_image,
             depth_image=depth_image,
             camera_calibration=camera_calibration,
-            template_mask=template_mask,
-            hu_max_distance=hu_max_distance,
             contour_min_area=contour_min_area,
+            selection_policy=selection_policy,
         )
     )
 
@@ -77,13 +69,11 @@ def estimate_planar_object_pose_using_birefnet_and_hu_moments_example():
     logger.info(f"pose [x, y, z, roll, pitch, yaw] (m, deg): {np.round(pose.data, 4)}")
     logger.info(f"transform (camera_T_object):\n{np.round(transform.data, 4)}")
     logger.info(f"mask: {np.count_nonzero(mask.data)} object pixels")
-    logger.info(f"best Hu distance: {score.data}")
+    logger.info(f"score: {score.data}")
     logger.info(f"num_instances: {num_instances.data}")
 
     # ===================== Visualization ======================================
-    rr.init(
-        "estimate_planar_object_pose_using_birefnet_and_hu_moments_example", spawn=True
-    )
+    rr.init("estimate_planar_pose_using_birefnet_pca_example", spawn=True)
     rr.send_blueprint(
         rrb.Horizontal(
             rrb.Spatial2DView(
@@ -146,4 +136,4 @@ def estimate_planar_object_pose_using_birefnet_and_hu_moments_example():
 
 
 if __name__ == "__main__":
-    estimate_planar_object_pose_using_birefnet_and_hu_moments_example()
+    estimate_planar_pose_using_birefnet_pca_example()

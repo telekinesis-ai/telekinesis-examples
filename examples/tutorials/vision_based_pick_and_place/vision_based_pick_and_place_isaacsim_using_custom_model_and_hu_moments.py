@@ -8,7 +8,7 @@ camera captures new images:
 1. The wrist camera captures a color image and a depth image of the workpieces.
 2. Your Iris model (RF-DETR instance segmentation, trained on simulation renders of the bracket)
    segments every bracket in the color image, and the leftmost one is picked next.
-3. `vitreous.estimate_planar_object_pose_using_custom_model_and_hu_moments` checks that its
+3. `vitreous.estimate_planar_pose_using_custom_detector_hu` checks that its
    outline matches the bracket (Hu moments) and returns its planar pose: position and yaw.
 4. The robot picks it and places it at its place pose.
 
@@ -132,7 +132,7 @@ def main():
     # =========================== Prepare ========================================
     # The Iris model, trained on simulation renders of the bracket. The ONNX file is downloaded
     # once and cached.
-    model_path = Path.home() / ".cache/telekinesis/rfdetr_seg_small_vention_mo_gr_011_0090.onnx"
+    model_path = Path.home() / ".cache/telekinesis/models/rfdetr_seg_small_vention_mo_gr_011_0090.onnx"
     if not model_path.exists():
         model_path.parent.mkdir(parents=True, exist_ok=True)
         urllib.request.urlretrieve(
@@ -188,7 +188,7 @@ def main():
             # workpiece (label 1). The skill checks that its outline matches the bracket
             # (hu_max_distance) and returns its pose in the camera frame. The workpieces lie
             # flat, so the pose is a position and a yaw; z is the top surface of the bracket.
-            pose, camera_T_part, _, _, _ = vitreous.estimate_planar_object_pose_using_custom_model_and_hu_moments(
+            pose, camera_T_part, _, _, _ = vitreous.estimate_planar_pose_using_custom_detector_hu(
                 mask=datatypes.SegmentationImage(next_mask),
                 depth_image=depth_image,
                 camera_calibration=camera_calibration,
