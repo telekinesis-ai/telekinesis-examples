@@ -2,8 +2,6 @@
 Match contours to a template shape using Hu moments.
 """
 
-from pathlib import Path
-
 import cv2
 import numpy as np
 from loguru import logger
@@ -23,18 +21,18 @@ def match_contours_using_hu_moments_example():
     however it lies.
     """
     # ===================== Load Data ==========================================
-    data_dir = Path(__file__).resolve().parents[2] / "data" / "pose_estimation_and_grasp_generation"
+    assets_url = "https://assets.telekinesis.ai/examples/v1/images"
 
     # Instance labels of the parts (0 = background, 1..N = parts).
     labels = np.asarray(
-        datatypes.SegmentationImage.from_path(
-            str(data_dir / "mixed_connectors_bin_instance_labels.png")
+        datatypes.SegmentationImage.from_url(
+            url=f"{assets_url}/mixed_connectors_bin_instance_labels.png"
         ).data,
         np.uint8,
     )
     # Top-down outline of the connector, rendered from its CAD model.
-    template_mask = datatypes.SegmentationImage.from_path(
-        str(data_dir / "centronics_connector_template_mask.png")
+    template_mask = datatypes.SegmentationImage.from_url(
+        url=f"{assets_url}/centronics_connector_template_mask.png"
     )
 
     # ===================== Prepare Input ======================================

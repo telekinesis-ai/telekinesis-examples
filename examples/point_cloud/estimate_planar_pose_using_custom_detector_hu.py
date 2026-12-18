@@ -26,13 +26,6 @@ from loguru import logger
 
 from telekinesis import datatypes, vitreous
 
-# TEMPORARY: local copy of the outline, until it is uploaded to the assets server.
-DATA = (
-    Path(__file__).resolve().parents[2]
-    / "data"
-    / "pose_estimation_and_grasp_generation"
-)
-
 
 def estimate_planar_pose_using_custom_detector_hu_example():
     """Finds the best-matching slotted bracket in a bin by its outline."""
@@ -48,7 +41,9 @@ def estimate_planar_pose_using_custom_detector_hu_example():
     )
     # Top-down outline of the bracket, rendered from its CAD model.
     template_mask = datatypes.SegmentationImage(
-        datatypes.Image.from_path(DATA / "bracket_template.webp").data[..., 0]
+        datatypes.Image.from_url(
+            "https://assets.telekinesis.ai/examples/v1/images/bracket_template.webp"
+        ).data[..., 0]
     )
 
     # ===================== Camera Calibration =================================
