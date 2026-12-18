@@ -20,7 +20,7 @@ Before you run: start Isaac Sim with the Telekinesis extension and open
 vision_based_pick_and_place_scene.usda.
 
 Run:
-    python planar_pose_estimation_isaacsim.py
+    python vision_based_pick_and_place_isaacsim_using_birefnet_and_pca.py
 """
 
 import numpy as np
@@ -77,7 +77,7 @@ def main():
     # TCP pose that puts the camera 0.4 m above the workpieces, looking straight down.
     base_T_scan_camera = tfutils.pose_to_transformation_matrix([0.72, -0.16, 0.40, 180, 0, -90], rot_type="deg")
     scan_pose = tfutils.transformation_matrix_to_pose(
-        base_T_scan_camera @ np.linalg.inv(default_tcp_T_camera) @ tfutils.pose_to_transformation_matrix(tcp_offset, rot_type="deg"),
+        base_T_scan_camera @ tfutils.invert_transformation_matrix(default_tcp_T_camera) @ tfutils.pose_to_transformation_matrix(tcp_offset, rot_type="deg"),
         rot_type="deg",
     )
 
@@ -205,7 +205,7 @@ def main():
                 pick_point_axis=0,
                 target_direction=(1, 0, 0),
             )[0]
-            tree.add(source_name=f"part_{i}", target_name=f"pick_{i}", transform=np.linalg.inv(base_T_part) @ best_grasp)
+            tree.add(source_name=f"part_{i}", target_name=f"pick_{i}", transform=tfutils.invert_transformation_matrix(base_T_part) @ best_grasp)
 
             # Show the frames in Rerun.
             tree.visualize_rerun(axis_len=0.05, recording_stream=recording)

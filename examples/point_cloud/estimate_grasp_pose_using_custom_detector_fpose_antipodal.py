@@ -2,6 +2,10 @@
 Estimates a 6-DoF grasp pose for a black cable gland with your own Iris model,
 FoundationPose and the antipodal sampler.
 
+WARNING: This example does not run without the Iris RF-DETR support
+(`pip install "telekinesis-ai[iris-rfdetr]"`) and the ONNX model checkpoint at
+`model_path`.
+
 Application: picking a known part (here a black cable gland) from a bin of
 mixed parts, e.g. machine tending or assembly feeding.
 

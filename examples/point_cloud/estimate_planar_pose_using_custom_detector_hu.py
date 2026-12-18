@@ -2,6 +2,10 @@
 Estimates a planar object pose (x, y, z, yaw) with your own Iris model and Hu
 moments.
 
+WARNING: This example does not run without the Iris RF-DETR support
+(`pip install "telekinesis-ai[iris-rfdetr]"`) and the ONNX model checkpoint at
+`model_path`.
+
 Application: bin or tray picking with a segmentation model trained on your
 parts, when generic segmenters are not reliable. Here: pick the slotted
 bracket whose outline best matches the part's CAD outline from a bin of

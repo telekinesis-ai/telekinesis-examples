@@ -18,7 +18,7 @@ Rerun shows the robot cell in 3D and the live wrist camera.
 
 Poses are [x, y, z, rx, ry, rz] in meters and degrees. Joint angles are in degrees.
 
-Needs the Iris package and onnxruntime: pip install telekinesis-iris onnxruntime
+WARNING: This example does not run without the Iris RF-DETR support: pip install "telekinesis-ai[iris-rfdetr]"
 
 Before you run: start Isaac Sim with the Telekinesis extension, open
 connector_bin_picking_scene.usda.
