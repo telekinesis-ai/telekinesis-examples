@@ -79,6 +79,7 @@ def main(ip: str | None,
 
     # ==================== Visualization (Optional) =============================
     # The robot is drawn live in every mode. Attaching the gripper below draws it
+    # The robot is drawn live in every mode. Attaching the gripper below draws it
     # on the flange, and the pick pose and the pre-pick pose are drawn as axes.
     robot.visualize_rerun(recording_stream=recording)
 
@@ -122,6 +123,8 @@ def main(ip: str | None,
         logger.error(f"Error occurred: {e}")
         rr.log("/pick/status", rr.TextLog(f"Pick failed: {e}"))
     finally:
+        gripper.disconnect()
+        gripper.shutdown()
         gripper.disconnect()
         gripper.shutdown()
         robot.disconnect()

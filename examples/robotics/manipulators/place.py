@@ -80,6 +80,7 @@ def main(ip: str | None,
 
     # ==================== Visualization (Optional) =============================
     # The robot is drawn live in every mode. Attaching the gripper below draws it
+    # The robot is drawn live in every mode. Attaching the gripper below draws it
     # on the flange, and the pick and place poses are drawn as axes together with
     # their pre-poses, which sit APPROACH_OFFSET_Z back along each pose's z-axis.
     robot.visualize_rerun(recording_stream=recording)
@@ -126,6 +127,8 @@ def main(ip: str | None,
         logger.error(f"Error occurred: {e}")
         rr.log("/place/status", rr.TextLog(f"Place failed: {e}"))
     finally:
+        gripper.disconnect()
+        gripper.shutdown()
         gripper.disconnect()
         gripper.shutdown()
         robot.disconnect()
